@@ -11,6 +11,7 @@
 
 #include <windows.h>
 
+// Stable control IDs used for lookup and WM_COMMAND dispatch throughout the UI.
 #define ID_EDIT_DIR     101
 #define ID_BTN_BROWSE   102
 #define ID_EDIT_HOST    103
@@ -24,8 +25,10 @@
 #define ID_BTN_MIN      111
 #define ID_BTN_CLOSE    112
 
+// FILETIME values use 100-nanosecond ticks; this is the two-second drift tolerance.
 #define TWO_SECONDS_TICKS 20000000ULL
 
+// Shared application palette for backgrounds, borders, text, and status states.
 #define COL_BG_MAIN      RGB(14, 20, 31)
 #define COL_BG_PANEL     RGB(20, 29, 44)
 #define COL_BG_INPUT     RGB(11, 16, 25)

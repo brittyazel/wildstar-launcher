@@ -18,6 +18,7 @@ static HFONT g_hFontBtn = NULL;
 static int g_syncState = 0;
 static int g_hoverBtnId = 0;
 
+// Convert a Win32 FILETIME into the single 64-bit tick value used for comparisons.
 static ULONGLONG FileTimeToU64(const FILETIME *ft) {
     ULARGE_INTEGER uli;
     uli.LowPart = ft->dwLowDateTime;
@@ -25,6 +26,7 @@ static ULONGLONG FileTimeToU64(const FILETIME *ft) {
     return uli.QuadPart;
 }
 
+// Split a 64-bit timestamp into the two 32-bit fields required by Win32 FILETIME.
 static FILETIME U64ToFileTime(ULONGLONG ticks) {
     FILETIME ft;
     ft.dwLowDateTime = (DWORD)(ticks & 0xFFFFFFFFULL);
@@ -32,6 +34,9 @@ static FILETIME U64ToFileTime(ULONGLONG ticks) {
     return ft;
 }
 
+// Accept a Client64, Patch, or install-root path and normalize it to the install root.
+// Forward slashes are converted, trailing separators are removed, and one known
+// subdirectory name is stripped from the end.
 static void NormalizeWildStarRoot(const wchar_t *rawDir, wchar_t *outRoot, size_t outLen) {
     wcsncpy(outRoot, rawDir, outLen - 1);
     outRoot[outLen - 1] = L'\0';
@@ -52,6 +57,9 @@ static void NormalizeWildStarRoot(const wchar_t *rawDir, wchar_t *outRoot, size_
     }
 }
 
+// Read the Patch.index binary manifest and compare or repair matching *.index files.
+// Returns -1 for a missing/unreadable manifest, -2 for an invalid manifest layout,
+// or the number of files whose timestamp differs by more than two seconds.
 static int CheckOrSyncPatchTimestamps(const wchar_t *rawDir, BOOL applyFix, int *outTotalChecked) {
     wchar_t baseDir[MAX_PATH];
     NormalizeWildStarRoot(rawDir, baseDir, MAX_PATH);
@@ -87,6 +95,8 @@ static int CheckOrSyncPatchTimestamps(const wchar_t *rawDir, BOOL applyFix, int 
         return -1;
     }
 
+    // Patch.index stores a table offset/count and the asset-index entry offset
+    // at fixed positions near the beginning of the binary file.
     uint64_t table = *(uint64_t *)(d + 0x218);
     uint64_t count = *(uint64_t *)(d + 0x220);
     uint64_t aidx  = *(uint64_t *)(d + 0x228);
@@ -96,6 +106,8 @@ static int CheckOrSyncPatchTimestamps(const wchar_t *rawDir, BOOL applyFix, int 
         return -2;
     }
 
+    // Resolve the asset-index entry, then use its root block index to locate
+    // the directory/file table for Patch\*.index entries.
     uint64_t a = *(uint64_t *)(d + table + 16 * aidx);
     if (a + 16 > bufSize) {
         free(d);
@@ -114,6 +126,8 @@ static int CheckOrSyncPatchTimestamps(const wchar_t *rawDir, BOOL applyFix, int 
         return -2;
     }
 
+    // A root block begins with directory and file counts, followed by directory
+    // entries, file metadata entries, and finally the filename string table.
     uint32_t ndirs  = *(uint32_t *)(d + root);
     uint32_t nfiles = *(uint32_t *)(d + root + 4);
     uint64_t ent    = root + 8 + 8ULL * ndirs;
@@ -127,6 +141,9 @@ static int CheckOrSyncPatchTimestamps(const wchar_t *rawDir, BOOL applyFix, int 
     int outOfSyncCount = 0;
     int totalCount = 0;
 
+    // Each manifest record contains its filename offset, expected timestamp,
+    // and expected size. Skip entries that cannot be safely resolved or whose
+    // local file size differs, since a timestamp-only check would be misleading.
     for (uint32_t i = 0; i < nfiles; i++) {
         uint64_t o = ent + 56ULL * i;
         uint32_t nameOff   = *(uint32_t *)(d + o);
@@ -159,6 +176,8 @@ static int CheckOrSyncPatchTimestamps(const wchar_t *rawDir, BOOL applyFix, int 
                          ? (wantFtime - actualFtime)
                          : (actualFtime - wantFtime);
 
+        // Allow normal filesystem timestamp granularity; only changes above two
+        // seconds are considered drift, and applyFix writes back the manifest value.
         if (diff > TWO_SECONDS_TICKS) {
             outOfSyncCount++;
             if (applyFix) {
@@ -179,6 +198,8 @@ static int CheckOrSyncPatchTimestamps(const wchar_t *rawDir, BOOL applyFix, int 
     return outOfSyncCount;
 }
 
+// Check the selected install directory and update the status label and state
+// used to choose the status text color.
 static void RefreshSyncStatus(HWND hwnd) {
     wchar_t dir[MAX_PATH], statusBuf[256];
     GetDlgItemTextW(hwnd, ID_EDIT_DIR, dir, MAX_PATH);
@@ -205,6 +226,7 @@ static void RefreshSyncStatus(HWND hwnd) {
     InvalidateRect(hStatus, NULL, TRUE);
 }
 
+// Load launcher settings and restore defaults for values missing from the INI file.
 static void LoadConfig(HWND hwnd) {
     wchar_t dir[MAX_PATH], host[128], lang[16], dcid[16];
     GetPrivateProfileStringW(L"WildStar", L"InstallDir", L"C:\\Program Files (x86)\\NCSOFT\\WildStar", dir, MAX_PATH, g_iniPath);
@@ -221,6 +243,7 @@ static void LoadConfig(HWND hwnd) {
     RefreshSyncStatus(hwnd);
 }
 
+// Normalize the install path and persist all current controls to the launcher INI.
 static void SaveConfig(HWND hwnd) {
     wchar_t rawDir[MAX_PATH], dir[MAX_PATH], host[128], lang[16], dcid[16];
     GetDlgItemTextW(hwnd, ID_EDIT_DIR, rawDir, MAX_PATH);
@@ -239,6 +262,7 @@ static void SaveConfig(HWND hwnd) {
     WritePrivateProfileStringW(L"WildStar", L"AutoSyncIndex", autoSync ? L"1" : L"0", g_iniPath);
 }
 
+// Open the Windows folder browser and update the install path from the chosen folder.
 static void BrowseFolder(HWND hwnd) {
     BROWSEINFOW bi = { 0 };
     bi.hwndOwner = hwnd;
@@ -256,6 +280,8 @@ static void BrowseFolder(HWND hwnd) {
     }
 }
 
+// Save settings, optionally repair manifest timestamps, and start WildStar with the
+// configured authentication, locale, patcher, and realm parameters.
 static void LaunchGame(HWND hwnd) {
     SaveConfig(hwnd);
 
@@ -295,6 +321,8 @@ static void LaunchGame(HWND hwnd) {
     PostQuitMessage(0);
 }
 
+// Owner-draw a launcher button, choosing colors and borders for press, hover,
+// primary-action, close, and minimize states.
 static void DrawSciFiButton(const DRAWITEMSTRUCT *dis) {
     HDC hdc = dis->hDC;
     RECT rc = dis->rcItem;
@@ -361,6 +389,7 @@ static void DrawSciFiButton(const DRAWITEMSTRUCT *dis) {
     SelectObject(hdc, hOldFont);
 }
 
+// Draw a single-pixel rectangular frame without filling its interior.
 static void DrawFramedBox(HDC hdc, RECT rc, COLORREF borderCol) {
     HPEN hPen = CreatePen(PS_SOLID, 1, borderCol);
     HPEN hOld = (HPEN)SelectObject(hdc, hPen);
@@ -372,6 +401,8 @@ static void DrawFramedBox(HDC hdc, RECT rc, COLORREF borderCol) {
 }
 
 static WNDPROC g_origBtnProc = NULL;
+// Subclass owner-drawn buttons to track mouse hover and clear hover state when
+// the pointer leaves, because WM_MOUSEMOVE alone is not sufficient for custom borders.
 static LRESULT CALLBACK BtnSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     int id = GetDlgCtrlID(hwnd);
     if (msg == WM_MOUSEMOVE) {
@@ -406,6 +437,8 @@ static LRESULT CALLBACK BtnSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
 }
 
 static WNDPROC g_origEditProc = NULL;
+// Subclass edit controls to add vertical text padding and custom focus-aware borders
+// outside the standard edit-control text rendering area.
 static LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == WM_NCCALCSIZE && wParam == TRUE) {
         NCCALCSIZE_PARAMS *ncp = (NCCALCSIZE_PARAMS *)lParam;
@@ -437,6 +470,8 @@ static LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPA
     return CallWindowProcW(g_origEditProc, hwnd, msg, wParam, lParam);
 }
 
+// Main window procedure: create controls, paint the custom frame, dispatch commands,
+// and release application resources when the popup window is destroyed.
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_CREATE: {
@@ -522,6 +557,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             return 0;
         }
         case WM_NCHITTEST: {
+            // Treat the custom title banner as a draggable caption while leaving the
+            // native close/minimize controls and the rest of the window unchanged.
             LRESULT hit = DefWindowProcW(hwnd, msg, wParam, lParam);
             if (hit == HTCLIENT) {
                 POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
@@ -623,6 +660,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             return (LRESULT)((rCtrl.top >= 162 && rCtrl.bottom <= 238) ? g_hBrPanel : g_hBrMain);
         }
         case WM_COMMAND:
+            // Refresh the manifest when the install-directory field loses focus.
             if (HIWORD(wParam) == EN_KILLFOCUS && LOWORD(wParam) == ID_EDIT_DIR) {
                 RefreshSyncStatus(hwnd);
                 return 0;
@@ -679,6 +717,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+// Application entry point: initialize COM, derive the INI path beside the executable,
+// register and center the popup window, then run the Win32 message loop.
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 
