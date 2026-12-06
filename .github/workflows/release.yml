@@ -1,0 +1,28 @@
+name: Build Windows release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes gcc-mingw-w64-x86-64-win32
+
+      - name: Build Windows executable
+        run: x86_64-w64-mingw32-gcc -O2 -mwindows -s wildstar-launcher.c -lole32 -lgdi32 -o wildstar-launcher.exe
+
+      - name: Attach executable to release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: wildstar-launcher.exe

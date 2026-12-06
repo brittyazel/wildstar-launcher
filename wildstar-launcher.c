@@ -66,7 +66,7 @@ static int CheckOrSyncPatchTimestamps(const wchar_t *rawDir, BOOL applyFix, int 
     if (outTotalChecked) *outTotalChecked = 0;
 
     wchar_t masterIdx[MAX_PATH];
-    swprintf(masterIdx, MAX_PATH, L"%s\\Patch\\Patch.index", baseDir);
+    swprintf(masterIdx, MAX_PATH, L"%ls\\Patch\\Patch.index", baseDir);
 
     HANDLE hMaster = CreateFileW(masterIdx, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                  NULL, OPEN_EXISTING, 0, NULL);
@@ -161,7 +161,7 @@ static int CheckOrSyncPatchTimestamps(const wchar_t *rawDir, BOOL applyFix, int 
         MultiByteToWideChar(CP_ACP, 0, ansiName, -1, wName, MAX_PATH);
 
         wchar_t target[MAX_PATH];
-        swprintf(target, MAX_PATH, L"%s\\Patch\\%s", baseDir, wName);
+        swprintf(target, MAX_PATH, L"%ls\\Patch\\%ls", baseDir, wName);
 
         WIN32_FILE_ATTRIBUTE_DATA fad;
         if (!GetFileAttributesExW(target, GetFileExInfoStandard, &fad)) continue;
@@ -209,16 +209,16 @@ static void RefreshSyncStatus(HWND hwnd) {
 
     if (driftCount == -1) {
         g_syncState = -1;
-        swprintf(statusBuf, 256, L"●  PATCH.INDEX NOT FOUND IN SELECTED DIRECTORY");
+        swprintf(statusBuf, 256, L"PATCH.INDEX NOT FOUND IN DIRECTORY");
     } else if (driftCount == -2 || total == 0) {
         g_syncState = -1;
-        swprintf(statusBuf, 256, L"●  NO MANIFEST ENTRIES FOUND IN PATCH\\");
+        swprintf(statusBuf, 256, L"NO MANIFEST ENTRIES IN PATCH\\");
     } else if (driftCount == 0) {
         g_syncState = 0;
-        swprintf(statusBuf, 256, L"●  IN SYNC  (%d ARCHIVES VERIFIED)", total);
+        swprintf(statusBuf, 256, L"IN SYNC  (%d ARCHIVES VERIFIED)", total);
     } else {
         g_syncState = 1;
-        swprintf(statusBuf, 256, L"▲  DRIFT DETECTED: %d OF %d FILES > 2S", driftCount, total);
+        swprintf(statusBuf, 256, L"DRIFT DETECTED: %d OF %d FILES > 2S", driftCount, total);
     }
 
     HWND hStatus = GetDlgItem(hwnd, ID_LBL_STATUS);
@@ -298,10 +298,10 @@ static void LaunchGame(HWND hwnd) {
     }
 
     wchar_t exePath[MAX_PATH], workDir[MAX_PATH], cmdLine[1024];
-    swprintf(workDir, MAX_PATH, L"%s\\Client64", dir);
-    swprintf(exePath, MAX_PATH, L"%s\\Client64\\WildStar64.exe", dir);
+    swprintf(workDir, MAX_PATH, L"%ls\\Client64", dir);
+    swprintf(exePath, MAX_PATH, L"%ls\\Client64\\WildStar64.exe", dir);
     swprintf(cmdLine, 1024,
-             L"/auth %s /authNc %s /lang %s /patcher %s /SettingsKey WildStar /realmDataCenterId %s",
+             L"/auth %ls /authNc %ls /lang %ls /patcher %ls /SettingsKey WildStar /realmDataCenterId %ls",
              host, host, lang, host, dcid);
 
     STARTUPINFOW si = { sizeof(si) };
@@ -309,7 +309,7 @@ static void LaunchGame(HWND hwnd) {
 
     if (!CreateProcessW(exePath, cmdLine, NULL, NULL, FALSE, 0, NULL, workDir, &si, &pi)) {
         wchar_t err[512];
-        swprintf(err, 512, L"Failed to launch:\n%s\n\nError code: %lu", exePath, GetLastError());
+        swprintf(err, 512, L"Failed to launch:\n%ls\n\nError code: %lu", exePath, GetLastError());
         MessageBoxW(hwnd, err, L"WildStar Launcher Error", MB_ICONERROR);
         return;
     }
@@ -495,9 +495,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                                        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                                        FF_SWISS, L"Segoe UI");
 
-            // Custom Titlebar Window Controls
-            HWND hBMin   = CreateWindowW(L"BUTTON", L"—", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, 544, 10, 28, 24, hwnd, (HMENU)ID_BTN_MIN, NULL, NULL);
-            HWND hBClose = CreateWindowW(L"BUTTON", L"✕", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, 576, 10, 28, 24, hwnd, (HMENU)ID_BTN_CLOSE, NULL, NULL);
+            // Custom Titlebar Window Controls (ASCII '_' and 'X' for guaranteed Wine font support)
+            HWND hBMin   = CreateWindowW(L"BUTTON", L"_", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, 544, 10, 28, 24, hwnd, (HMENU)ID_BTN_MIN, NULL, NULL);
+            HWND hBClose = CreateWindowW(L"BUTTON", L"X", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, 576, 10, 28, 24, hwnd, (HMENU)ID_BTN_CLOSE, NULL, NULL);
 
             // Row 1: WildStar Directory
             HWND hL1 = CreateWindowW(L"STATIC", L"INSTALL DIRECTORY", WS_VISIBLE | WS_CHILD, 24, 87, 145, 18, hwnd, NULL, NULL, NULL);
@@ -516,7 +516,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
             // Row 3: Manifest Status Panel
             HWND hL5 = CreateWindowW(L"STATIC", L"MANIFEST STATUS", WS_VISIBLE | WS_CHILD, 24, 178, 145, 18, hwnd, NULL, NULL, NULL);
-            HWND hSt = CreateWindowW(L"STATIC", L"CHECKING...", WS_VISIBLE | WS_CHILD, 178, 178, 316, 18, hwnd, (HMENU)ID_LBL_STATUS, NULL, NULL);
+            HWND hSt = CreateWindowW(L"STATIC", L"CHECKING...", WS_VISIBLE | WS_CHILD, 178, 178, 316, 22, hwnd, (HMENU)ID_LBL_STATUS, NULL, NULL);
             HWND hB2 = CreateWindowW(L"BUTTON", L"SYNC NOW", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, 506, 172, 86, 28, hwnd, (HMENU)ID_BTN_FIXNOW, NULL, NULL);
 
             // Row 4: Auto-sync checkbox
