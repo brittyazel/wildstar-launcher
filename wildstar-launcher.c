@@ -322,14 +322,13 @@ static void LaunchGame(HWND hwnd) {
 }
 
 // Owner-draw a launcher button, choosing colors and borders for press, hover,
-// primary-action, close, and minimize states.
+// primary-action, and close states.
 static void DrawSciFiButton(const DRAWITEMSTRUCT *dis) {
     HDC hdc = dis->hDC;
     RECT rc = dis->rcItem;
     int id = (int)dis->CtlID;
     BOOL isPrimary = (id == ID_BTN_LAUNCH);
     BOOL isClose   = (id == ID_BTN_CLOSE);
-    BOOL isMin     = (id == ID_BTN_MIN);
     BOOL isPressed = (dis->itemState & ODS_SELECTED) != 0;
     BOOL isHover   = (g_hoverBtnId == id);
 
@@ -338,10 +337,6 @@ static void DrawSciFiButton(const DRAWITEMSTRUCT *dis) {
         bgCol = isPressed ? RGB(180, 40, 45) : (isHover ? COL_STATUS_ERR : COL_BG_HEADER);
         borderCol = isHover ? COL_STATUS_ERR : COL_CYAN_DIM;
         textCol = isHover ? COL_TEXT_MAIN : COL_TEXT_MUTED;
-    } else if (isMin) {
-        bgCol = isPressed ? RGB(30, 44, 66) : (isHover ? RGB(26, 39, 58) : COL_BG_HEADER);
-        borderCol = isHover ? COL_CYAN : COL_CYAN_DIM;
-        textCol = isHover ? COL_CYAN : COL_TEXT_MUTED;
     } else if (isPrimary) {
         bgCol = isPressed ? RGB(0, 130, 165) : (isHover ? COL_CYAN_HOVER : COL_CYAN_BTN);
         borderCol = COL_CYAN;
@@ -495,8 +490,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                                        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                                        FF_SWISS, L"Segoe UI");
 
-            // Custom Titlebar Window Controls (ASCII '_' and 'X' for guaranteed Wine font support)
-            HWND hBMin   = CreateWindowW(L"BUTTON", L"_", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, 544, 10, 28, 24, hwnd, (HMENU)ID_BTN_MIN, NULL, NULL);
+            // Custom Titlebar Close Control
             HWND hBClose = CreateWindowW(L"BUTTON", L"X", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, 576, 10, 28, 24, hwnd, (HMENU)ID_BTN_CLOSE, NULL, NULL);
 
             // Row 1: WildStar Directory
@@ -540,8 +534,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             SendMessageW(hE3, WM_SETFONT, (WPARAM)g_hFontInput, TRUE);
             SendMessageW(hE4, WM_SETFONT, (WPARAM)g_hFontInput, TRUE);
 
-            HWND btns[] = { hB1, hB2, hB3, hB4, hBMin, hBClose };
-            for (int i = 0; i < 6; i++) {
+            HWND btns[] = { hB1, hB2, hB3, hB4, hBClose };
+            for (int i = 0; i < 5; i++) {
                 WNDPROC prev = (WNDPROC)SetWindowLongPtrW(btns[i], GWLP_WNDPROC, (LONG_PTR)BtnSubclassProc);
                 if (!g_origBtnProc) g_origBtnProc = prev;
             }
@@ -558,12 +552,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         }
         case WM_NCHITTEST: {
             // Treat the custom title banner as a draggable caption while leaving the
-            // native close/minimize controls and the rest of the window unchanged.
+            // native close control and the rest of the window unchanged.
             LRESULT hit = DefWindowProcW(hwnd, msg, wParam, lParam);
             if (hit == HTCLIENT) {
                 POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
                 ScreenToClient(hwnd, &pt);
-                if (pt.y < 62 && pt.x < 540) {
+                if (pt.y < 62 && pt.x < 572) {
                     return HTCAPTION;
                 }
             }
@@ -601,16 +595,16 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             SetBkMode(hdc, TRANSPARENT);
             HFONT hOldFont = (HFONT)SelectObject(hdc, g_hFontTitle);
             SetTextColor(hdc, COL_TEXT_MAIN);
-            RECT rTitle = { 24, 10, 535, 36 };
+            RECT rTitle = { 24, 10, 565, 36 };
             DrawTextW(hdc, L"WILDSTAR", -1, &rTitle, DT_LEFT | DT_SINGLELINE);
 
             SetTextColor(hdc, COL_CYAN);
-            RECT rTag = { 138, 10, 535, 36 };
+            RECT rTag = { 138, 10, 565, 36 };
             DrawTextW(hdc, L"// NEXUS LAUNCHER", -1, &rTag, DT_LEFT | DT_SINGLELINE);
 
             SelectObject(hdc, g_hFontSub);
             SetTextColor(hdc, COL_TEXT_MUTED);
-            RECT rSub = { 25, 37, 535, 55 };
+            RECT rSub = { 25, 37, 565, 55 };
             DrawTextW(hdc, L"PRIVATE SERVER BOOTSTRAPPER  &  MANIFEST INTEGRITY CONTROLLER", -1, &rSub, DT_LEFT | DT_SINGLELINE);
             SelectObject(hdc, hOldFont);
 
@@ -666,9 +660,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 return 0;
             }
             switch (LOWORD(wParam)) {
-                case ID_BTN_MIN:
-                    ShowWindow(hwnd, SW_MINIMIZE);
-                    break;
                 case ID_BTN_CLOSE:
                     DestroyWindow(hwnd);
                     break;
@@ -740,7 +731,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
 
     HWND hwnd = CreateWindowExW(
         0, L"WildStarNexusLauncher", L"WildStar // Nexus Launcher",
-        WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU,
+        WS_POPUP | WS_SYSMENU,
         posX, posY, winW, winH,
         NULL, NULL, hInst, NULL
     );

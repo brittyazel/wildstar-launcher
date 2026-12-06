@@ -22,7 +22,6 @@
 #define ID_CHK_AUTOSYNC 108
 #define ID_BTN_SAVE     109
 #define ID_BTN_LAUNCH   110
-#define ID_BTN_MIN      111
 #define ID_BTN_CLOSE    112
 
 // FILETIME values use 100-nanosecond ticks; this is the two-second drift tolerance.
