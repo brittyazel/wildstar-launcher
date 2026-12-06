@@ -209,13 +209,13 @@ static void RefreshSyncStatus(HWND hwnd) {
 
     if (driftCount == -1) {
         g_syncState = -1;
-        swprintf(statusBuf, 256, L"PATCH.INDEX NOT FOUND IN DIRECTORY");
+        swprintf(statusBuf, 256, L"Patch.index NOT FOUND IN DIRECTORY");
     } else if (driftCount == -2 || total == 0) {
         g_syncState = -1;
-        swprintf(statusBuf, 256, L"NO MANIFEST ENTRIES IN PATCH\\");
+        swprintf(statusBuf, 256, L"Patch.index CONTAINS NO FILE ENTRIES");
     } else if (driftCount == 0) {
         g_syncState = 0;
-        swprintf(statusBuf, 256, L"IN SYNC  (%d ARCHIVES VERIFIED)", total);
+        swprintf(statusBuf, 256, L"IN SYNC  (%d PATCH FILES CHECKED)", total);
     } else {
         g_syncState = 1;
         swprintf(statusBuf, 256, L"DRIFT DETECTED: %d OF %d FILES > 2S", driftCount, total);
@@ -499,22 +499,22 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             HWND hB1 = CreateWindowW(L"BUTTON", L"BROWSE...", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, 506, 81, 86, 28, hwnd, (HMENU)ID_BTN_BROWSE, NULL, NULL);
 
             // Row 2: Server Host, Locale & DC ID
-            HWND hL2 = CreateWindowW(L"STATIC", L"NEXUS REALM HOST", WS_VISIBLE | WS_CHILD, 24, 127, 145, 18, hwnd, NULL, NULL, NULL);
+            HWND hL2 = CreateWindowW(L"STATIC", L"SERVER ADDRESS", WS_VISIBLE | WS_CHILD, 24, 127, 145, 18, hwnd, NULL, NULL, NULL);
             HWND hE2 = CreateWindowW(L"EDIT", L"", WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL, 176, 122, 214, 26, hwnd, (HMENU)ID_EDIT_HOST, NULL, NULL);
 
-            HWND hL3 = CreateWindowW(L"STATIC", L"LOCALE", WS_VISIBLE | WS_CHILD, 404, 127, 52, 18, hwnd, NULL, NULL, NULL);
+            HWND hL3 = CreateWindowW(L"STATIC", L"LANG", WS_VISIBLE | WS_CHILD, 404, 127, 52, 18, hwnd, NULL, NULL, NULL);
             HWND hE3 = CreateWindowW(L"EDIT", L"", WS_VISIBLE | WS_CHILD | ES_CENTER, 458, 122, 38, 26, hwnd, (HMENU)ID_EDIT_LANG, NULL, NULL);
 
             HWND hL4 = CreateWindowW(L"STATIC", L"DC ID", WS_VISIBLE | WS_CHILD, 508, 127, 40, 18, hwnd, NULL, NULL, NULL);
             HWND hE4 = CreateWindowW(L"EDIT", L"", WS_VISIBLE | WS_CHILD | ES_CENTER, 550, 122, 42, 26, hwnd, (HMENU)ID_EDIT_DCID, NULL, NULL);
 
             // Row 3: Manifest Status Panel
-            HWND hL5 = CreateWindowW(L"STATIC", L"MANIFEST STATUS", WS_VISIBLE | WS_CHILD, 24, 178, 145, 18, hwnd, NULL, NULL, NULL);
+            HWND hL5 = CreateWindowW(L"STATIC", L"PATCH FILE STATUS", WS_VISIBLE | WS_CHILD, 24, 178, 145, 18, hwnd, NULL, NULL, NULL);
             HWND hSt = CreateWindowW(L"STATIC", L"CHECKING...", WS_VISIBLE | WS_CHILD, 178, 178, 316, 22, hwnd, (HMENU)ID_LBL_STATUS, NULL, NULL);
             HWND hB2 = CreateWindowW(L"BUTTON", L"SYNC NOW", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, 506, 172, 86, 28, hwnd, (HMENU)ID_BTN_FIXNOW, NULL, NULL);
 
             // Row 4: Auto-sync checkbox
-            HWND hCk = CreateWindowW(L"BUTTON", L"Auto-repair Patch\\*.index manifest drift (> 2s) before launch",
+            HWND hCk = CreateWindowW(L"BUTTON", L" Auto-sync patch file timestamps when drift exceeds 2 seconds",
                                      WS_VISIBLE | WS_CHILD | BS_AUTOCHECKBOX, 24, 212, 540, 20, hwnd, (HMENU)ID_CHK_AUTOSYNC, NULL, NULL);
 
             // Row 5: Action buttons
@@ -571,7 +571,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             GetClientRect(hwnd, &client);
             FillRect(hdc, &client, g_hBrMain);
 
-            // Top Nexus Header Banner
+            // Top Launcher Header Banner
             RECT hdr = { 1, 1, client.right - 1, 62 };
             HBRUSH hHdr = CreateSolidBrush(COL_BG_HEADER);
             FillRect(hdc, &hdr, hHdr);
@@ -600,12 +600,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
             SetTextColor(hdc, COL_CYAN);
             RECT rTag = { 138, 10, 565, 36 };
-            DrawTextW(hdc, L"// NEXUS LAUNCHER", -1, &rTag, DT_LEFT | DT_SINGLELINE);
+            DrawTextW(hdc, L"// COMMUNITY LAUNCHER", -1, &rTag, DT_LEFT | DT_SINGLELINE);
 
             SelectObject(hdc, g_hFontSub);
             SetTextColor(hdc, COL_TEXT_MUTED);
             RECT rSub = { 25, 37, 565, 55 };
-            DrawTextW(hdc, L"PRIVATE SERVER BOOTSTRAPPER  &  MANIFEST INTEGRITY CONTROLLER", -1, &rSub, DT_LEFT | DT_SINGLELINE);
+            DrawTextW(hdc, L"PRIVATE SERVER LAUNCHER & PATCH MANIFEST SYNC", -1, &rSub, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
             SelectObject(hdc, hOldFont);
 
             // Recessed Panel Card around Manifest Status
@@ -722,7 +722,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     wc.hInstance = hInst;
     wc.hbrBackground = NULL;
     wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
-    wc.lpszClassName = L"WildStarNexusLauncher";
+    wc.lpszClassName = L"WildStarCommunityLauncher";
     RegisterClassW(&wc);
 
     int winW = 616, winH = 304;
@@ -730,7 +730,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     int posY = (GetSystemMetrics(SM_CYSCREEN) - winH) / 2;
 
     HWND hwnd = CreateWindowExW(
-        0, L"WildStarNexusLauncher", L"WildStar // Nexus Launcher",
+        0, L"WildStarCommunityLauncher", L"WildStar // Community Launcher",
         WS_POPUP | WS_SYSMENU,
         posX, posY, winW, winH,
         NULL, NULL, hInst, NULL
