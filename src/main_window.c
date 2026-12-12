@@ -3,6 +3,7 @@
 #include "install_path.h"
 #include "launcher.h"
 #include "patchindex_check.h"
+#include "resource_ids.h"
 #include "settings.h"
 #include "theme.h"
 #include "widgets.h"
@@ -31,6 +32,10 @@ enum {
 #define WIN_W          616
 #define WIN_H          304
 #define HEADER_H       62
+#define HEADER_ICON_SIZE 48  // logo in the banner's top-left corner
+#define HEADER_ICON_X    16
+#define HEADER_ICON_Y    7
+#define HEADER_TEXT_X    74  // banner text starts to the right of the logo
 #define CLOSE_BTN_X    576
 #define CARD_TOP       162   // recessed status panel
 #define CARD_BOTTOM    238
@@ -44,9 +49,16 @@ typedef struct {
     const wchar_t *iniPath;
     SyncUiState syncUi;
     HWND lastFocus;  // control to refocus when the window is reactivated
+    HICON headerIcon;  // logo drawn in the banner
 } WindowState;
 
 // Fetch the per-window state stored at creation time.
+// Load the embedded app icon at an exact pixel size, so each use (header, taskbar,
+// Alt+Tab) gets the closest entry from the .ico instead of a scaled copy.
+static HICON LoadAppIcon(HINSTANCE hInst, int width, int height) {
+    return (HICON)LoadImageW(hInst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, width, height, LR_DEFAULTCOLOR);
+}
+
 static WindowState *StateOf(HWND hwnd) {
     return (WindowState *)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
 }
@@ -271,12 +283,16 @@ static void CreateControls(HWND hwnd) {
 
 // ---- Painting --------------------------------------------------------------
 
-// Paint the title banner, accent bar, and header text.
-static void PaintHeader(HDC hdc, const RECT *client) {
+// Paint the title banner, logo, accent bar, and header text.
+static void PaintHeader(HDC hdc, const RECT *client, HICON logo) {
     RECT hdr = { 1, 1, client->right - 1, HEADER_H };
     HBRUSH hb = CreateSolidBrush(COL_BG_HEADER);
     FillRect(hdc, &hdr, hb);
     DeleteObject(hb);
+
+    if (logo) {
+        DrawIconEx(hdc, HEADER_ICON_X, HEADER_ICON_Y, logo, HEADER_ICON_SIZE, HEADER_ICON_SIZE, 0, NULL, DI_NORMAL);
+    }
 
     // Cyan accent bar with a gold segment below the header.
     HPEN cyan = CreatePen(PS_SOLID, 2, COL_CYAN);
@@ -287,24 +303,24 @@ static void PaintHeader(HDC hdc, const RECT *client) {
 
     HPEN gold = CreatePen(PS_SOLID, 2, COL_GOLD);
     SelectObject(hdc, gold);
-    MoveToEx(hdc, 24, HEADER_H, NULL);
-    LineTo(hdc, 130, HEADER_H);
+    MoveToEx(hdc, HEADER_TEXT_X, HEADER_H, NULL);
+    LineTo(hdc, HEADER_TEXT_X + 106, HEADER_H);
     SelectObject(hdc, oldPen);
     DeleteObject(gold);
 
     SetBkMode(hdc, TRANSPARENT);
     HFONT oldFont = (HFONT)SelectObject(hdc, g_theme.fontTitle);
     SetTextColor(hdc, COL_TEXT_MAIN);
-    RECT title = { 24, 10, CLOSE_BTN_X - 11, 36 };
+    RECT title = { HEADER_TEXT_X, 10, CLOSE_BTN_X - 11, 36 };
     DrawTextW(hdc, L"WILDSTAR", -1, &title, DT_LEFT | DT_SINGLELINE);
 
     SetTextColor(hdc, COL_CYAN);
-    RECT tag = { 138, 10, CLOSE_BTN_X - 11, 36 };
+    RECT tag = { HEADER_TEXT_X + 114, 10, CLOSE_BTN_X - 11, 36 };
     DrawTextW(hdc, L"// COMMUNITY LAUNCHER", -1, &tag, DT_LEFT | DT_SINGLELINE);
 
     SelectObject(hdc, g_theme.fontSub);
     SetTextColor(hdc, COL_TEXT_MUTED);
-    RECT sub = { 25, 37, CLOSE_BTN_X - 11, 55 };
+    RECT sub = { HEADER_TEXT_X + 1, 37, CLOSE_BTN_X - 11, 55 };
     DrawTextW(hdc, L"PRIVATE SERVER LAUNCHER & PATCH MANIFEST SYNC", -1, &sub,
               DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(hdc, oldFont);
@@ -318,7 +334,7 @@ static void PaintWindow(HWND hwnd) {
     GetClientRect(hwnd, &client);
 
     FillRect(hdc, &client, g_theme.brMain);
-    PaintHeader(hdc, &client);
+    PaintHeader(hdc, &client, StateOf(hwnd)->headerIcon);
 
     RECT card = { CARD_MARGIN, CARD_TOP, client.right - CARD_MARGIN, CARD_BOTTOM };
     FillRect(hdc, &card, g_theme.brPanel);
@@ -360,6 +376,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)cs->lpCreateParams);
 
             Theme_Create();
+            StateOf(hwnd)->headerIcon = LoadAppIcon(cs->hInstance, HEADER_ICON_SIZE, HEADER_ICON_SIZE);
             CreateControls(hwnd);
 
             Settings s;
@@ -427,6 +444,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             }
             return 0;
         case WM_DESTROY:
+            if (StateOf(hwnd)->headerIcon) DestroyIcon(StateOf(hwnd)->headerIcon);
             Theme_Destroy();
             PostQuitMessage(0);
             return 0;
@@ -440,12 +458,14 @@ HWND MainWindow_Create(HINSTANCE hInst, const wchar_t *iniPath, int nShow) {
     state.iniPath = iniPath;
     state.syncUi = SYNC_UI_ERROR;
     state.lastFocus = NULL;
+    state.headerIcon = NULL;
 
     WNDCLASSW wc = { 0 };
     wc.lpfnWndProc = WndProc;
     wc.hInstance = hInst;
     wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
     wc.lpszClassName = L"WildStarCommunityLauncher";
+    wc.hIcon = LoadAppIcon(hInst, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
     if (!RegisterClassW(&wc)) return NULL;
 
     int x = (GetSystemMetrics(SM_CXSCREEN) - WIN_W) / 2;
@@ -454,6 +474,9 @@ HWND MainWindow_Create(HINSTANCE hInst, const wchar_t *iniPath, int nShow) {
                                 WS_POPUP | WS_SYSMENU, x, y, WIN_W, WIN_H,
                                 NULL, NULL, hInst, &state);
     if (!hwnd) return NULL;
+
+    // The class icon covers large uses; the small one needs its own size.
+    SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)LoadAppIcon(hInst, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON)));
 
     ShowWindow(hwnd, nShow);
     UpdateWindow(hwnd);

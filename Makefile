@@ -11,8 +11,8 @@ RES_OBJ = resources.o
 $(TARGET): $(SRC) $(wildcard src/*.h) $(RES_OBJ)
 	$(CC) $(CFLAGS) $(SRC) $(RES_OBJ) $(LDFLAGS) $(LDLIBS) -o $@
 
-# Embedded resources (fonts); paths in the .rc are relative to the repo root.
-$(RES_OBJ): src/resources.rc src/resource_ids.h $(wildcard assets/fonts/*.ttf)
+# Embedded resources (icon, fonts, manifest); paths in the .rc are relative to the repo root.
+$(RES_OBJ): src/resources.rc src/resource_ids.h src/app.manifest $(wildcard assets/fonts/*.ttf) $(wildcard assets/images/*.ico)
 	$(WINDRES) -I src src/resources.rc -O coff -o $@
 
 clean:

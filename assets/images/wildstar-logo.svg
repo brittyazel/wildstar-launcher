@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>WildStar logo (stylized recreation)</title>
+  <defs>
+    <!-- Orb body: near-black violet core fading to deep blue at the edge. -->
+    <radialGradient id="orbBody" cx="50%" cy="46%" r="55%">
+      <stop offset="0" stop-color="#14062c"/>
+      <stop offset="0.7" stop-color="#0a0b24"/>
+      <stop offset="1" stop-color="#081a30"/>
+    </radialGradient>
+    <!-- Rim: green at the top, through cyan and violet, to magenta at the bottom. -->
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3dffa6"/>
+      <stop offset="0.35" stop-color="#4fd8ff"/>
+      <stop offset="0.7" stop-color="#9a5cff"/>
+      <stop offset="1" stop-color="#ff55d0"/>
+    </linearGradient>
+    <!-- Orbit rings: green on top, purple underneath. -->
+    <linearGradient id="orbit" gradientUnits="userSpaceOnUse" x1="0" y1="-108" x2="0" y2="108">
+      <stop offset="0" stop-color="#37f2a0"/>
+      <stop offset="0.5" stop-color="#37f2a0" stop-opacity="0.5"/>
+      <stop offset="0.55" stop-color="#9a5cff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#b45cff"/>
+    </linearGradient>
+    <!-- Pink glow pooling at the bottom of the orb. -->
+    <radialGradient id="glow" cx="50%" cy="70%" r="55%">
+      <stop offset="0" stop-color="#ff4fc8" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#b13cff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#b13cff" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Brushed-silver face of the W. -->
+    <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f6f4"/>
+      <stop offset="0.55" stop-color="#bfc4c2"/>
+      <stop offset="1" stop-color="#8d9394"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9a6ff"/>
+      <stop offset="1" stop-color="#ff5ad8"/>
+    </linearGradient>
+    <linearGradient id="hud" gradientUnits="userSpaceOnUse" x1="0" y1="38" x2="0" y2="76">
+      <stop offset="0" stop-color="#9dffcf"/>
+      <stop offset="1" stop-color="#2fe08c" stop-opacity="0.35"/>
+    </linearGradient>
+    <filter id="hudSoft" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="0.55"/></filter>
+    <filter id="hudGlow" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="1.6"/></filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="ringGlow" x="-10%" y="-400%" width="120%" height="900%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="softer" x="-10%" y="-400%" width="120%" height="900%"><feGaussianBlur stdDeviation="1.4"/></filter>
+    <clipPath id="orbClip"><circle cx="128" cy="128" r="90"/></clipPath>
+    <!-- Flatten the tops and bottoms of the W so its ends are square, not slanted. -->
+    <clipPath id="wClip"><rect x="0" y="104" width="256" height="74"/></clipPath>
+  </defs>
+
+  <!-- Orbit rings, behind the orb. -->
+  <!-- Rings: constant thickness on the front half, tapering on the back half as each
+       ring wraps around behind the orb. -->
+  <g fill="none">
+    <g transform="translate(128 135) rotate(-50)">
+      <ellipse rx="126" ry="12" stroke="url(#orbit)" stroke-width="8" opacity="0.3" filter="url(#ringGlow)"/>
+      <path d="M-126 0 A126 12 0 0 1 126 0" stroke="url(#orbit)" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M128.10 0.00 L127.66 1.64 L126.69 2.78 L125.49 3.60 L124.04 4.28 L122.33 4.87 L120.33 5.42 L118.04 5.93 L115.43 6.42 L112.53 6.88 L109.34 7.32 L105.85 7.74 L102.08 8.14 L98.04 8.53 L93.73 8.91 L89.17 9.27 L84.37 9.62 L79.34 9.95 L74.10 10.27 L68.66 10.57 L63.03 10.85 L57.22 11.12 L51.27 11.36 L45.17 11.58 L38.95 11.78 L32.62 11.95 L26.20 12.09 L19.72 12.20 L13.17 12.28 L6.60 12.33 L0.00 12.35 L-6.60 12.33 L-13.17 12.28 L-19.72 12.20 L-26.20 12.09 L-32.62 11.95 L-38.95 11.78 L-45.17 11.58 L-51.27 11.36 L-57.22 11.12 L-63.03 10.85 L-68.66 10.57 L-74.10 10.27 L-79.34 9.95 L-84.37 9.62 L-89.17 9.27 L-93.73 8.91 L-98.04 8.53 L-102.08 8.14 L-105.85 7.74 L-109.34 7.32 L-112.53 6.88 L-115.43 6.42 L-118.04 5.93 L-120.33 5.42 L-122.33 4.87 L-124.04 4.28 L-125.49 3.60 L-126.69 2.78 L-127.66 1.64 L-128.10 0.00 L-123.90 -0.00 L-124.00 -0.38 L-123.93 -0.27 L-123.41 0.15 L-122.45 0.71 L-121.08 1.34 L-119.33 2.00 L-117.23 2.67 L-114.78 3.35 L-112.00 4.02 L-108.90 4.68 L-105.50 5.33 L-101.79 5.96 L-97.80 6.57 L-93.54 7.15 L-89.02 7.70 L-84.25 8.22 L-79.25 8.70 L-74.02 9.15 L-68.59 9.56 L-62.97 9.93 L-57.18 10.27 L-51.23 10.57 L-45.14 10.82 L-38.92 11.05 L-32.60 11.23 L-26.19 11.38 L-19.71 11.50 L-13.17 11.58 L-6.59 11.63 L0.00 11.65 L6.59 11.63 L13.17 11.58 L19.71 11.50 L26.19 11.38 L32.60 11.23 L38.92 11.05 L45.14 10.82 L51.23 10.57 L57.18 10.27 L62.97 9.93 L68.59 9.56 L74.02 9.15 L79.25 8.70 L84.25 8.22 L89.02 7.70 L93.54 7.15 L97.80 6.57 L101.79 5.96 L105.50 5.33 L108.90 4.68 L112.00 4.02 L114.78 3.35 L117.23 2.67 L119.33 2.00 L121.08 1.34 L122.45 0.71 L123.41 0.15 L123.93 -0.27 L124.00 -0.38 L123.90 0.00 Z" fill="url(#orbit)" stroke="none"/>
+    </g>
+    <g transform="translate(128 135) rotate(50)">
+      <ellipse rx="126" ry="12" stroke="url(#orbit)" stroke-width="8" opacity="0.3" filter="url(#ringGlow)"/>
+      <path d="M-126 0 A126 12 0 0 1 126 0" stroke="url(#orbit)" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M128.10 0.00 L127.66 1.64 L126.69 2.78 L125.49 3.60 L124.04 4.28 L122.33 4.87 L120.33 5.42 L118.04 5.93 L115.43 6.42 L112.53 6.88 L109.34 7.32 L105.85 7.74 L102.08 8.14 L98.04 8.53 L93.73 8.91 L89.17 9.27 L84.37 9.62 L79.34 9.95 L74.10 10.27 L68.66 10.57 L63.03 10.85 L57.22 11.12 L51.27 11.36 L45.17 11.58 L38.95 11.78 L32.62 11.95 L26.20 12.09 L19.72 12.20 L13.17 12.28 L6.60 12.33 L0.00 12.35 L-6.60 12.33 L-13.17 12.28 L-19.72 12.20 L-26.20 12.09 L-32.62 11.95 L-38.95 11.78 L-45.17 11.58 L-51.27 11.36 L-57.22 11.12 L-63.03 10.85 L-68.66 10.57 L-74.10 10.27 L-79.34 9.95 L-84.37 9.62 L-89.17 9.27 L-93.73 8.91 L-98.04 8.53 L-102.08 8.14 L-105.85 7.74 L-109.34 7.32 L-112.53 6.88 L-115.43 6.42 L-118.04 5.93 L-120.33 5.42 L-122.33 4.87 L-124.04 4.28 L-125.49 3.60 L-126.69 2.78 L-127.66 1.64 L-128.10 0.00 L-123.90 -0.00 L-124.00 -0.38 L-123.93 -0.27 L-123.41 0.15 L-122.45 0.71 L-121.08 1.34 L-119.33 2.00 L-117.23 2.67 L-114.78 3.35 L-112.00 4.02 L-108.90 4.68 L-105.50 5.33 L-101.79 5.96 L-97.80 6.57 L-93.54 7.15 L-89.02 7.70 L-84.25 8.22 L-79.25 8.70 L-74.02 9.15 L-68.59 9.56 L-62.97 9.93 L-57.18 10.27 L-51.23 10.57 L-45.14 10.82 L-38.92 11.05 L-32.60 11.23 L-26.19 11.38 L-19.71 11.50 L-13.17 11.58 L-6.59 11.63 L0.00 11.65 L6.59 11.63 L13.17 11.58 L19.71 11.50 L26.19 11.38 L32.60 11.23 L38.92 11.05 L45.14 10.82 L51.23 10.57 L57.18 10.27 L62.97 9.93 L68.59 9.56 L74.02 9.15 L79.25 8.70 L84.25 8.22 L89.02 7.70 L93.54 7.15 L97.80 6.57 L101.79 5.96 L105.50 5.33 L108.90 4.68 L112.00 4.02 L114.78 3.35 L117.23 2.67 L119.33 2.00 L121.08 1.34 L122.45 0.71 L123.41 0.15 L123.93 -0.27 L124.00 -0.38 L123.90 0.00 Z" fill="url(#orbit)" stroke="none"/>
+    </g>
+  </g>
+
+  <!-- Orb. -->
+  <circle cx="128" cy="128" r="90" fill="url(#orbBody)"/>
+
+  <g clip-path="url(#orbClip)">
+    <!-- Pink glow at the bottom. -->
+    <ellipse cx="128" cy="212" rx="84" ry="58" fill="url(#glow)"/>
+
+    <!-- North-pole "techno" rings: concentric flattened ellipses (latitude lines seen at a
+         grazing angle) around a small bullseye, with tick marks and glyphs. -->
+    <defs><g id="pole" fill="none" stroke="url(#hud)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse cx="128" cy="43" rx="14" ry="3.6"/>
+      <ellipse cx="128" cy="43" rx="8" ry="2"/>
+      <ellipse cx="128" cy="43" rx="3.6" ry="1" stroke-width="1.4"/>
+      <ellipse cx="128" cy="43" rx="38" ry="9.7"/>
+      <ellipse cx="128" cy="43" rx="44" ry="19"/>
+      <ellipse cx="128" cy="43" rx="51" ry="25"/>
+      <!-- Ticks bridging the two outer arcs. -->
+      <path d="M112 60.7 V66.7 M148 59.9 V66.0" stroke-width="1.3"/>
+      <!-- Small glyphs near the rim. -->
+      <ellipse cx="72" cy="69" rx="4.5" ry="2" transform="rotate(-35 72 69)"/>
+      <ellipse cx="186" cy="75" rx="4.5" ry="2" transform="rotate(35 186 75)"/>
+      <path d="M82 86 l2 -3 M174 88 l-2 -3" stroke-width="1.3"/>
+    </g></defs>
+    <use href="#pole" opacity="0.5" filter="url(#hudGlow)"/>
+    <use href="#pole" opacity="0.7" filter="url(#hudSoft)"/>
+    <g fill="#9dffcf" opacity="0.5" filter="url(#hudSoft)">
+      <circle cx="96" cy="78" r="0.8"/><circle cx="162" cy="80" r="0.8"/>
+      <circle cx="108" cy="92" r="0.7"/><circle cx="150" cy="94" r="0.7"/>
+    </g>
+
+    <!-- Upper half of each ring sweeping across the orb face (the lower half is hidden
+         behind the orb). The two bands bow upward and cross at the W's middle peak.
+         Blurred cyan glow plus a sharp core, same axes as the outer rings. -->
+    <g fill="none" stroke-linecap="round">
+      <g transform="translate(128 135) rotate(-50)">
+        <path d="M-126 0 A126 12 0 0 1 126 0" stroke="#4fd8ff" stroke-width="8" opacity="0.7" filter="url(#ringGlow)"/>
+        <path d="M-126 0 A126 12 0 0 1 126 0" stroke="#bff6ff" stroke-width="1.8" filter="url(#softer)"/>
+      </g>
+      <g transform="translate(128 135) rotate(50)">
+        <path d="M-126 0 A126 12 0 0 1 126 0" stroke="#4fd8ff" stroke-width="8" opacity="0.7" filter="url(#ringGlow)"/>
+        <path d="M-126 0 A126 12 0 0 1 126 0" stroke="#bff6ff" stroke-width="1.8" filter="url(#softer)"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- The W: violet underside for depth, silver face, bright top-edge highlight. -->
+  <g clip-path="url(#wClip)" fill="none" stroke-linejoin="miter" stroke-miterlimit="12">
+    <polyline points="60,96 91,160 128,116 165,160 196,96" transform="translate(0 3)"
+              stroke="url(#edge)" stroke-width="19"/>
+    <polyline points="60,96 91,160 128,116 165,160 196,96" stroke="url(#silver)" stroke-width="19"/>
+  </g>
+
+  <!-- Glass rim on top of everything. -->
+  <circle cx="128" cy="128" r="90" fill="none" stroke="url(#rim)" stroke-width="5"/>
+  <circle cx="128" cy="128" r="86" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
+</svg>

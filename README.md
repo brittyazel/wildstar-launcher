@@ -33,3 +33,7 @@ When a GitHub release is published, the release workflow runs `make` and attache
 ## Fonts
 
 The launcher embeds a Basic Latin subset of [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1, see `assets/fonts/LICENSE.txt`), so text looks the same on Windows and Wine. To regenerate the subset from an Inter release, run `tools/subset-fonts.sh /path/to/Inter-release` (requires fonttools).
+
+## Icon
+
+The app icon is `assets/images/wildstar-logo.svg`, embedded as `assets/images/wildstar-logo.ico` (16 to 256 px). After editing the SVG, regenerate the icon with `tools/make-icon.sh` (requires `rsvg-convert` and `python3`).

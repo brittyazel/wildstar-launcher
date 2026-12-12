@@ -6,4 +6,7 @@
 #define IDR_FONT_SEMIBOLD  102
 #define IDR_FONT_BOLD      103
 
+// Application icon (window class and executable icon).
+#define IDI_APP            100
+
 #endif
