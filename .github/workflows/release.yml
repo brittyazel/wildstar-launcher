@@ -17,7 +17,7 @@ jobs:
       - name: Install MinGW-w64
         run: |
           sudo apt-get update
-          sudo apt-get install --yes gcc-mingw-w64-x86-64-win32 make
+          sudo apt-get install --yes gcc-mingw-w64-x86-64-win32 binutils-mingw-w64-x86-64 make
 
       - name: Build Windows executable
         run: make

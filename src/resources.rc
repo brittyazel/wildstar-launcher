@@ -1,0 +1,6 @@
+#include "resource_ids.h"
+
+// Paths are relative to the repository root, where the Makefile runs windres.
+IDR_FONT_REGULAR   RCDATA "assets/fonts/Inter-Regular-latinsubset.ttf"
+IDR_FONT_SEMIBOLD  RCDATA "assets/fonts/Inter-SemiBold-latinsubset.ttf"
+IDR_FONT_BOLD      RCDATA "assets/fonts/Inter-Bold-latinsubset.ttf"

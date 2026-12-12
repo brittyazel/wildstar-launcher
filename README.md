@@ -3,7 +3,7 @@ A custom WildStar launcher GUI where you can set some launch parameters and has 
 
 ## Screenshot
 
-![Wildstar Launcher screenshot](images/screenshot.png)
+![Wildstar Launcher screenshot](assets/images/screenshot.png)
 
 ## Building
 
@@ -29,3 +29,7 @@ When a GitHub release is published, the release workflow runs `make` and attache
 | `src/launcher.c` | Builds the command line and starts WildStar |
 | `src/patchindex_check.c` | Parses `Patch.index` and checks/repairs `Patch\*.index` timestamps (no UI code) |
 | `src/install_path.c` | Install-root path normalization and joining |
+
+## Fonts
+
+The launcher embeds a Basic Latin subset of [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1, see `assets/fonts/LICENSE.txt`), so text looks the same on Windows and Wine. To regenerate the subset from an Inter release, run `tools/subset-fonts.sh /path/to/Inter-release` (requires fonttools).
