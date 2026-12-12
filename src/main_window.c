@@ -43,6 +43,7 @@ typedef enum { SYNC_UI_OK, SYNC_UI_DRIFT, SYNC_UI_ERROR } SyncUiState;
 typedef struct {
     const wchar_t *iniPath;
     SyncUiState syncUi;
+    HWND lastFocus;  // control to refocus when the window is reactivated
 } WindowState;
 
 // Fetch the per-window state stored at creation time.
@@ -193,6 +194,18 @@ static void LaunchGame(HWND hwnd) {
     DestroyWindow(hwnd);
 }
 
+// Enter pressed somewhere in the window: activate the focused push button, or
+// launch when focus is on a text field or checkbox.
+static void HandleEnter(HWND hwnd) {
+    HWND focus = GetFocus();
+    if (focus && GetParent(focus) == hwnd &&
+        (GetWindowLongPtrW(focus, GWL_STYLE) & BS_TYPEMASK) == BS_OWNERDRAW) {
+        SendMessageW(focus, BM_CLICK, 0, 0);
+    } else {
+        LaunchGame(hwnd);
+    }
+}
+
 // ---- Control creation ------------------------------------------------------
 
 // Create a static label with the label font; id is 0 for plain labels.
@@ -205,7 +218,7 @@ static HWND AddLabel(HWND parent, const wchar_t *text, int id, int x, int y, int
 
 // Create a themed single-line edit control limited to maxChars - 1 characters.
 static HWND AddEdit(HWND parent, int id, int x, int y, int w, int h, DWORD style, int maxChars) {
-    HWND c = CreateWindowW(L"EDIT", L"", WS_VISIBLE | WS_CHILD | style, x, y, w, h,
+    HWND c = CreateWindowW(L"EDIT", L"", WS_VISIBLE | WS_CHILD | WS_TABSTOP | style, x, y, w, h,
                            parent, (HMENU)(INT_PTR)id, NULL, NULL);
     SendMessageW(c, WM_SETFONT, (WPARAM)g_theme.fontInput, TRUE);
     SendMessageW(c, EM_LIMITTEXT, (WPARAM)(maxChars - 1), 0);
@@ -215,7 +228,9 @@ static HWND AddEdit(HWND parent, int id, int x, int y, int w, int h, DWORD style
 
 // Create an owner-drawn button of the given kind.
 static HWND AddButton(HWND parent, const wchar_t *text, int id, int x, int y, int w, int h, ButtonKind kind) {
-    HWND c = CreateWindowW(L"BUTTON", text, WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, x, y, w, h,
+    // The close button stays out of the tab order; Esc closes the window instead.
+    DWORD tabStop = (kind == BUTTON_CLOSE) ? 0 : WS_TABSTOP;
+    HWND c = CreateWindowW(L"BUTTON", text, WS_VISIBLE | WS_CHILD | BS_OWNERDRAW | tabStop, x, y, w, h,
                            parent, (HMENU)(INT_PTR)id, NULL, NULL);
     Widgets_StyleButton(c, kind);
     return c;
@@ -245,7 +260,7 @@ static void CreateControls(HWND hwnd) {
 
     // Row 4: auto-sync checkbox
     HWND chk = CreateWindowW(L"BUTTON", L" Auto-sync patch file timestamps when drift exceeds 2 seconds",
-                             WS_VISIBLE | WS_CHILD | BS_AUTOCHECKBOX, 24, 212, 540, 20,
+                             WS_VISIBLE | WS_CHILD | WS_TABSTOP | BS_AUTOCHECKBOX, 24, 212, 540, 20,
                              hwnd, (HMENU)ID_CHK_AUTOSYNC, NULL, NULL);
     SendMessageW(chk, WM_SETFONT, (WPARAM)g_theme.fontSub, TRUE);
 
@@ -363,6 +378,16 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             }
             return hit;
         }
+        case WM_ACTIVATE: {
+            // Child controls hold focus, so remember it across deactivation.
+            WindowState *st = StateOf(hwnd);
+            if (LOWORD(wParam) == WA_INACTIVE) {
+                st->lastFocus = GetFocus();
+            } else {
+                SetFocus(st->lastFocus ? st->lastFocus : GetDlgItem(hwnd, ID_BTN_LAUNCH));
+            }
+            return 0;
+        }
         case WM_PAINT:
             PaintWindow(hwnd);
             return 0;
@@ -387,6 +412,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 return 0;
             }
             switch (LOWORD(wParam)) {
+                case IDOK:          HandleEnter(hwnd);   break;  // Enter (from IsDialogMessage)
+                case IDCANCEL:                                   // Esc
                 case ID_BTN_CLOSE:  DestroyWindow(hwnd); break;
                 case ID_BTN_BROWSE: BrowseFolder(hwnd);  break;
                 case ID_BTN_FIXNOW: SyncNow(hwnd);       break;
@@ -412,6 +439,7 @@ HWND MainWindow_Create(HINSTANCE hInst, const wchar_t *iniPath, int nShow) {
     static WindowState state;
     state.iniPath = iniPath;
     state.syncUi = SYNC_UI_ERROR;
+    state.lastFocus = NULL;
 
     WNDCLASSW wc = { 0 };
     wc.lpfnWndProc = WndProc;

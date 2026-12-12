@@ -126,6 +126,15 @@ void Widgets_DrawButton(const DRAWITEMSTRUCT *dis) {
     if (pressed) OffsetRect(&rc, 1, 1);
     DrawTextW(hdc, label, -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     SelectObject(hdc, oldFont);
+
+    // Keyboard focus outline, inset so it clears the border and gold corners.
+    // ODS_NOFOCUSRECT is set by Windows until the user starts using the keyboard.
+    if ((dis->itemState & ODS_FOCUS) && !(dis->itemState & ODS_NOFOCUSRECT)) {
+        RECT focus = dis->rcItem;
+        InflateRect(&focus, -4, -4);
+        SetTextColor(hdc, text);
+        DrawFocusRect(hdc, &focus);
+    }
 }
 
 // ---- Edit controls ---------------------------------------------------------

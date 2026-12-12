@@ -14,9 +14,13 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     Settings_IniPathForExe(iniPath, MAX_PATH);
 
     int exitCode = 1;
-    if (MainWindow_Create(hInst, iniPath, nShow)) {
+    HWND hwnd = MainWindow_Create(hInst, iniPath, nShow);
+    if (hwnd) {
         MSG msg;
         while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+            // IsDialogMessage provides Tab/Shift+Tab/arrow navigation and turns
+            // Enter and Esc into WM_COMMAND IDOK / IDCANCEL.
+            if (IsDialogMessageW(hwnd, &msg)) continue;
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
