@@ -17,10 +17,10 @@ jobs:
       - name: Install MinGW-w64
         run: |
           sudo apt-get update
-          sudo apt-get install --yes gcc-mingw-w64-x86-64-win32
+          sudo apt-get install --yes gcc-mingw-w64-x86-64-win32 make
 
       - name: Build Windows executable
-        run: x86_64-w64-mingw32-gcc -O2 -mwindows -s wildstar-launcher.c -lole32 -lgdi32 -o wildstar-launcher.exe
+        run: make
 
       - name: Attach executable to release
         uses: softprops/action-gh-release@v3
