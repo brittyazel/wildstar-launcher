@@ -29,9 +29,9 @@ bool Launcher_Start(const Settings* settings, HANDLE* process) {
     }
 
     // Deliberately no program name in front: WildStar64.exe reads the first word of
-    // its command line as /auth, like the retail launcher'settings own start. With a
+    // its command line as /auth, like the retail launcher's settings own start. With a
     // program name first it starts the 32-bit launcher instead, which uses the
-    // original service'settings addresses and crashes at connect.
+    // original service's settings addresses and crashes at connect.
     // See https://bezgelor.com/community/docs/linux-client
     const int n = _snwprintf(cmdLine, 2048,
                              L"/auth %ls /authNc %ls /lang %ls /patcher %ls"

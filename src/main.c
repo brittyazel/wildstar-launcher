@@ -19,7 +19,7 @@
 /// @param showCommand  The initial show command.
 /// @return 0 after a normal run, 1 if the window could not be created.
 int WINAPI WinMain(HINSTANCE instance, [[maybe_unused]] HINSTANCE previousInstance, [[maybe_unused]] LPSTR commandLine,
-                   int showCommand) {
+                   const int showCommand) {
     // COM is required by the folder picker
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 

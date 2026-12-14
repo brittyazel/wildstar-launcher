@@ -72,7 +72,7 @@ static ULONGLONG FileTimeToU64(const FILETIME* fileTime) {
 ///
 /// @param ticks  Ticks of 100ns.
 /// @return The time.
-static FILETIME U64ToFileTime(ULONGLONG ticks) {
+static FILETIME U64ToFileTime(const ULONGLONG ticks) {
     FILETIME ft;
     ft.dwLowDateTime = (DWORD)(ticks & 0xFFFFFFFFULL);
     ft.dwHighDateTime = (DWORD)(ticks >> 32);

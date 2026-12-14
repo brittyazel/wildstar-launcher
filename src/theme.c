@@ -32,7 +32,7 @@ static HANDLE s_fontHandles[FONT_COUNT];
 static HANDLE LoadEmbeddedFont(const int resourceId) {
     HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(resourceId), RT_RCDATA);
     if (!res) return nullptr;
-    HGLOBAL mem = LoadResource(nullptr, res);
+    const HGLOBAL mem = LoadResource(nullptr, res);
     const void* data = mem ? LockResource(mem) : nullptr;
     if (!data) return nullptr;
 
@@ -70,7 +70,7 @@ void Theme_Create() {
 
 /// Deletes the brushes and fonts, unregisters the embedded fonts and clears `g_theme`.
 void Theme_Destroy() {
-    HGDIOBJ objs[] = {
+    const HGDIOBJ objs[] = {
             g_theme.brMain, g_theme.brPanel, g_theme.brInput,
             g_theme.fontTitle, g_theme.fontSub, g_theme.fontLabel,
             g_theme.fontInput, g_theme.fontButton

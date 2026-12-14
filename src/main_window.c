@@ -378,7 +378,7 @@ static void CreateControls(HWND hwnd) {
 /// @param client  The client rectangle.
 /// @param logo    The logo icon, or `nullptr`.
 static void PaintHeader(HDC hdc, const RECT* client, HICON logo) {
-    RECT hdr = {1, 1, client->right - 1, HEADER_H};
+    const RECT hdr = {1, 1, client->right - 1, HEADER_H};
     HBRUSH hb = CreateSolidBrush(COL_BG_HEADER);
     FillRect(hdc, &hdr, hb);
     DeleteObject(hb);
@@ -431,7 +431,7 @@ static void PaintWindow(HWND hwnd) {
     FillRect(hdc, &client, g_theme.brMain);
     PaintHeader(hdc, &client, StateOf(hwnd)->headerIcon);
 
-    RECT card = {CARD_MARGIN, CARD_TOP, client.right - CARD_MARGIN, CARD_BOTTOM};
+    const RECT card = {.left = CARD_MARGIN, .top = CARD_TOP, .right = client.right - CARD_MARGIN, .bottom = CARD_BOTTOM};
     FillRect(hdc, &card, g_theme.brPanel);
     Widgets_DrawFramedBox(hdc, card, COL_CYAN_DIM);
 
@@ -447,7 +447,7 @@ static void PaintWindow(HWND hwnd) {
 /// @param control  The static control.
 /// @return The background brush.
 static LRESULT StaticColors(HWND hwnd, HDC hdc, HWND control) {
-    int id = GetDlgCtrlID(control);
+    const int id = GetDlgCtrlID(control);
     SetBkMode(hdc, TRANSPARENT);
 
     if (id == ID_LBL_STATUS) {
@@ -463,7 +463,7 @@ static LRESULT StaticColors(HWND hwnd, HDC hdc, HWND control) {
     RECT rc;
     GetWindowRect(control, &rc);
     MapWindowPoints(HWND_DESKTOP, hwnd, (LPPOINT)&rc, 2);
-    bool inCard = rc.top >= CARD_TOP && rc.bottom <= CARD_BOTTOM;
+    const bool inCard = rc.top >= CARD_TOP && rc.bottom <= CARD_BOTTOM;
     return (LRESULT)(inCard ? g_theme.brPanel : g_theme.brMain);
 }
 
@@ -476,7 +476,7 @@ static LRESULT StaticColors(HWND hwnd, HDC hdc, HWND control) {
 /// @param wParam  Message data.
 /// @param lParam  Message data.
 /// @return The message result.
-static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+static LRESULT CALLBACK WndProc(HWND hwnd, const UINT msg, const WPARAM wParam, const LPARAM lParam) {
     switch (msg) {
     case WM_CREATE: {
         const CREATESTRUCTW* cs = (const CREATESTRUCTW*)lParam;
@@ -494,7 +494,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     }
     case WM_NCHITTEST: {
         // The banner (minus the close button) drags the window.
-        LRESULT hit = DefWindowProcW(hwnd, msg, wParam, lParam);
+        const LRESULT hit = DefWindowProcW(hwnd, msg, wParam, lParam);
         if (hit == HTCLIENT) {
             POINT pt = {.x = (short)LOWORD(lParam), .y = (short)HIWORD(lParam)};
             ScreenToClient(hwnd, &pt);
@@ -583,8 +583,8 @@ HWND MainWindow_Create(HINSTANCE instance, const wchar_t* iniPath, int showComma
     wc.hIcon = LoadAppIcon(instance, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
     if (!RegisterClassW(&wc)) return nullptr;
 
-    int x = (GetSystemMetrics(SM_CXSCREEN) - WIN_W) / 2;
-    int y = (GetSystemMetrics(SM_CYSCREEN) - WIN_H) / 2;
+    const int x = (GetSystemMetrics(SM_CXSCREEN) - WIN_W) / 2;
+    const int y = (GetSystemMetrics(SM_CYSCREEN) - WIN_H) / 2;
     HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"WildStar // Community Launcher",
                                 WS_POPUP | WS_SYSMENU, x, y, WIN_W, WIN_H,
                                 nullptr, nullptr, instance, &state);
