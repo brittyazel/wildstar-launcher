@@ -1,3 +1,10 @@
+// settings.c - launcher settings
+//
+// Defaults, INI load/save, normalization and validation of the launcher settings.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Part of Wildstar Launcher. See the LICENSE file in the repository root.
+
 #include "settings.h"
 
 #include "install_path.h"
@@ -5,99 +12,109 @@
 #include <wchar.h>
 #include <wctype.h>
 
+/// The section all settings live in.
 #define INI_SECTION L"WildStar"
 
-// Strip leading and trailing whitespace in place.
-static void Trim(wchar_t *s) {
-    size_t len = wcslen(s);
-    while (len > 0 && iswspace(s[len - 1])) s[--len] = L'\0';
+/// Strips leading and trailing whitespace in place.
+///
+/// @param text  The string to trim; modified.
+static void Trim(wchar_t* text) {
+    size_t len = wcslen(text);
+    while (len > 0 && iswspace(text[len - 1])) text[--len] = L'\0';
     size_t lead = 0;
-    while (s[lead] && iswspace(s[lead])) lead++;
-    if (lead) memmove(s, s + lead, (wcslen(s + lead) + 1) * sizeof(wchar_t));
+    while (text[lead] && iswspace(text[lead])) lead++;
+    if (lead) memmove(text, text + lead, (wcslen(text + lead) + 1) * sizeof(wchar_t));
 }
 
-// Launch arguments are passed unquoted, so they must be single tokens.
-static BOOL IsToken(const wchar_t *s) {
-    if (!s[0]) return FALSE;
-    for (; *s; s++) {
-        if (iswspace(*s) || *s == L'"') return FALSE;
+/// Checks that a launch argument is one token: launch arguments are passed unquoted, so it must be non-empty
+/// and contain no whitespace or quotes.
+///
+/// @param text  The value to check.
+/// @return true if it is a single token.
+static bool IsToken(const wchar_t* text) {
+    if (!text[0]) return false;
+    for (; *text; text++) {
+        if (iswspace(*text) || *text == L'"') return false;
     }
-    return TRUE;
+    return true;
 }
 
-// True for a non-empty string made only of ASCII digits.
-static BOOL IsDigits(const wchar_t *s) {
-    if (!s[0]) return FALSE;
-    for (; *s; s++) {
-        if (*s < L'0' || *s > L'9') return FALSE;
+/// Checks that the string is non-empty and made only of ASCII digits.
+///
+/// @param text  The value to check.
+/// @return true if it is all digits.
+static bool IsDigits(const wchar_t* text) {
+    if (!text[0]) return false;
+    for (; *text; text++) {
+        if (*text < L'0' || *text > L'9') return false;
     }
-    return TRUE;
+    return true;
 }
 
-// Fill in the built-in defaults.
-void Settings_SetDefaults(Settings *s) {
-    wcscpy(s->installDir, L"C:\\Program Files (x86)\\NCSOFT\\WildStar");
-    wcscpy(s->host, L"bezgelor.com");
-    wcscpy(s->lang, L"en");
-    wcscpy(s->realmDc, L"9");
-    s->autoSync = TRUE;
+/// Copies the built-in default values into `settings`.
+void Settings_SetDefaults(Settings* settings) {
+    wcscpy(settings->installDir, L"C:\\Program Files (x86)\\NCSOFT\\WildStar");
+    wcscpy(settings->host, L"bezgelor.com");
+    wcscpy(settings->lang, L"en");
+    wcscpy(settings->realmDc, L"9");
+    settings->autoSync = true;
 }
 
-// Load from the INI file, falling back to defaults for missing keys.
-void Settings_Load(Settings *s, const wchar_t *iniPath) {
-    Settings_SetDefaults(s);
+/// Starts from the defaults and lets each key present in the INI file override its value.
+void Settings_Load(Settings* settings, const wchar_t* iniPath) {
+    Settings_SetDefaults(settings);
     wchar_t def[MAX_PATH];
 
-    wcscpy(def, s->installDir);
-    GetPrivateProfileStringW(INI_SECTION, L"InstallDir", def, s->installDir, MAX_PATH, iniPath);
-    wcscpy(def, s->host);
-    GetPrivateProfileStringW(INI_SECTION, L"Host", def, s->host, SETTINGS_HOST_MAX, iniPath);
-    wcscpy(def, s->lang);
-    GetPrivateProfileStringW(INI_SECTION, L"Lang", def, s->lang, SETTINGS_LANG_MAX, iniPath);
-    wcscpy(def, s->realmDc);
-    GetPrivateProfileStringW(INI_SECTION, L"RealmDC", def, s->realmDc, SETTINGS_DC_MAX, iniPath);
-    s->autoSync = GetPrivateProfileIntW(INI_SECTION, L"AutoSyncIndex", 1, iniPath) != 0;
+    wcscpy(def, settings->installDir);
+    GetPrivateProfileStringW(INI_SECTION, L"InstallDir", def, settings->installDir, MAX_PATH, iniPath);
+    wcscpy(def, settings->host);
+    GetPrivateProfileStringW(INI_SECTION, L"Host", def, settings->host, SETTINGS_HOST_MAX, iniPath);
+    wcscpy(def, settings->lang);
+    GetPrivateProfileStringW(INI_SECTION, L"Lang", def, settings->lang, SETTINGS_LANG_MAX, iniPath);
+    wcscpy(def, settings->realmDc);
+    GetPrivateProfileStringW(INI_SECTION, L"RealmDC", def, settings->realmDc, SETTINGS_DC_MAX, iniPath);
+    settings->autoSync = GetPrivateProfileIntW(INI_SECTION, L"AutoSyncIndex", 1, iniPath) != 0;
 }
 
-// Write all settings to the INI file; FALSE if any write failed.
-BOOL Settings_Save(const Settings *s, const wchar_t *iniPath) {
-    BOOL ok = TRUE;
-    ok &= WritePrivateProfileStringW(INI_SECTION, L"InstallDir", s->installDir, iniPath);
-    ok &= WritePrivateProfileStringW(INI_SECTION, L"Host", s->host, iniPath);
-    ok &= WritePrivateProfileStringW(INI_SECTION, L"Lang", s->lang, iniPath);
-    ok &= WritePrivateProfileStringW(INI_SECTION, L"RealmDC", s->realmDc, iniPath);
-    ok &= WritePrivateProfileStringW(INI_SECTION, L"AutoSyncIndex", s->autoSync ? L"1" : L"0", iniPath);
+/// Writes every key, and reports failure if any single write failed.
+bool Settings_Save(const Settings* settings, const wchar_t* iniPath) {
+    bool ok = true;
+    ok = WritePrivateProfileStringW(INI_SECTION, L"InstallDir", settings->installDir, iniPath) && ok;
+    ok = WritePrivateProfileStringW(INI_SECTION, L"Host", settings->host, iniPath) && ok;
+    ok = WritePrivateProfileStringW(INI_SECTION, L"Lang", settings->lang, iniPath) && ok;
+    ok = WritePrivateProfileStringW(INI_SECTION, L"RealmDC", settings->realmDc, iniPath) && ok;
+    ok = WritePrivateProfileStringW(INI_SECTION, L"AutoSyncIndex", settings->autoSync ? L"1" : L"0", iniPath) && ok;
     return ok;
 }
 
-// Trim fields and reduce the install directory to its root.
-void Settings_Normalize(Settings *s) {
-    Trim(s->installDir);
-    Trim(s->host);
-    Trim(s->lang);
-    Trim(s->realmDc);
+/// Trims each text field and normalizes the install directory.
+void Settings_Normalize(Settings* settings) {
+    Trim(settings->installDir);
+    Trim(settings->host);
+    Trim(settings->lang);
+    Trim(settings->realmDc);
 
     wchar_t root[MAX_PATH];
-    InstallPath_Normalize(s->installDir, root, MAX_PATH);
-    wcscpy(s->installDir, root);
+    InstallPath_Normalize(settings->installDir, root, MAX_PATH);
+    wcscpy(settings->installDir, root);
 }
 
-// Return a user-facing problem description, or NULL if the settings can launch.
-const wchar_t *Settings_Validate(const Settings *s) {
-    if (!s->installDir[0]) return L"Select your WildStar install directory.";
-    if (!IsToken(s->host)) return L"Server address must be a single value with no spaces.";
-    if (!IsToken(s->lang)) return L"Language must be a single value such as \"en\".";
-    if (!IsDigits(s->realmDc)) return L"DC ID must be a number.";
-    return NULL;
+/// Checks the fields in the order they appear in the window and returns the first problem found.
+const wchar_t* Settings_Validate(const Settings* settings) {
+    if (!settings->installDir[0]) return L"Select your WildStar install directory.";
+    if (!IsToken(settings->host)) return L"Server address must be a single value with no spaces.";
+    if (!IsToken(settings->lang)) return L"Language must be a single value such as \"en\".";
+    if (!IsDigits(settings->realmDc)) return L"DC ID must be a number.";
+    return nullptr;
 }
 
-// Derive the INI path by swapping the exe's extension for .ini.
-void Settings_IniPathForExe(wchar_t *out, size_t outLen) {
-    GetModuleFileNameW(NULL, out, (DWORD)outLen);
-    wchar_t *slash = wcsrchr(out, L'\\');
-    wchar_t *dot = wcsrchr(out, L'.');
+/// Takes the executable's own path and swaps its extension for `.ini`.
+void Settings_IniPathForExe(wchar_t* iniPath, const size_t iniPathCapacity) {
+    GetModuleFileNameW(nullptr, iniPath, (DWORD)iniPathCapacity);
+    wchar_t* slash = wcsrchr(iniPath, L'\\');
+    wchar_t* dot = wcsrchr(iniPath, L'.');
     if (dot && (!slash || dot > slash)) {
         *dot = L'\0';
     }
-    wcsncat(out, L".ini", outLen - wcslen(out) - 1);
+    wcsncat(iniPath, L".ini", iniPathCapacity - wcslen(iniPath) - 1);
 }

@@ -1,6 +1,12 @@
-#include "resource_ids.h"
+// resources.rc - resources embedded in the executable
+//
+// The application icon, the Inter fonts and the manifest. Paths are relative to the repository root;
+// meson.build adds it to windres's include path.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Part of Wildstar Launcher. See the LICENSE file in the repository root.
 
-// Paths are relative to the repository root, where the Makefile runs windres.
+#include "resource_ids.h"
 
 // Application icon. Regenerate with tools/make-icon.sh.
 IDI_APP            ICON   "assets/images/wildstar-logo.ico"

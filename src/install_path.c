@@ -1,38 +1,54 @@
+// install_path.c - install folder path helpers
+//
+// Normalizes the install folder the user typed or picked and joins path pieces without
+// overflowing a buffer.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Part of Wildstar Launcher. See the LICENSE file in the repository root.
+
 #include "install_path.h"
 
 #include <wchar.h>
 
-// Case-insensitive check that the first len characters of s end with suffix.
-static BOOL HasSuffixNoCase(const wchar_t *s, size_t len, const wchar_t *suffix) {
-    size_t sl = wcslen(suffix);
-    return len >= sl && _wcsicmp(s + len - sl, suffix) == 0;
+/// Checks, ignoring case, that the first `textLength` characters of `text` end with `suffix`.
+///
+/// @param text       The text to look at.
+/// @param textLength     How many characters of `text` to consider.
+/// @param suffix  The ending to look for.
+/// @return true if it ends with `suffix`.
+static bool HasSuffixNoCase(const wchar_t* text, const size_t textLength, const wchar_t* suffix) {
+    const size_t sl = wcslen(suffix);
+    return textLength >= sl && _wcsicmp(text + textLength - sl, suffix) == 0;
 }
 
-// Normalize a path to the WildStar install root (see install_path.h).
-void InstallPath_Normalize(const wchar_t *raw, wchar_t *out, size_t outLen) {
-    wcsncpy(out, raw, outLen - 1);
-    out[outLen - 1] = L'\0';
+/// Copies the path, fixes the slashes, strips trailing separators and one known subfolder name.
+void InstallPath_Normalize(const wchar_t* enteredPath, wchar_t* installRoot, size_t installRootCapacity) {
+    // copy first, then edit in place; the last character is always the terminator
+    wcsncpy(installRoot, enteredPath, installRootCapacity - 1);
+    installRoot[installRootCapacity - 1] = L'\0';
 
-    for (size_t i = 0; out[i]; i++) {
-        if (out[i] == L'/') out[i] = L'\\';
+    for (size_t i = 0; installRoot[i]; i++) {
+        if (installRoot[i] == L'/') installRoot[i] = L'\\';
     }
 
-    size_t len = wcslen(out);
-    while (len > 0 && out[len - 1] == L'\\') out[--len] = L'\0';
+    size_t len = wcslen(installRoot);
+    while (len > 0 && installRoot[len - 1] == L'\\') installRoot[--len] = L'\0';
 
-    if (HasSuffixNoCase(out, len, L"\\Client64")) {
-        out[len - wcslen(L"\\Client64")] = L'\0';
-    } else if (HasSuffixNoCase(out, len, L"\\Patch")) {
-        out[len - wcslen(L"\\Patch")] = L'\0';
+    if (HasSuffixNoCase(installRoot, len, L"\\Client64")) {
+        installRoot[len - wcslen(L"\\Client64")] = L'\0';
+    }
+    else if (HasSuffixNoCase(installRoot, len, L"\\Patch")) {
+        installRoot[len - wcslen(L"\\Patch")] = L'\0';
     }
 }
 
-// Join base and rel with a backslash, failing cleanly on truncation (see install_path.h).
-BOOL InstallPath_Join(wchar_t *out, size_t outLen, const wchar_t *base, const wchar_t *rel) {
-    int n = _snwprintf(out, outLen, L"%ls\\%ls", base, rel);
-    if (n < 0 || (size_t)n >= outLen) {
-        out[0] = L'\0';
-        return FALSE;
+/// Formats `baseFolder\relativePath` and treats any truncation as failure, leaving `joinedPath` empty.
+bool InstallPath_Join(wchar_t* joinedPath, const size_t joinedPathCapacity, const wchar_t* baseFolder,
+                      const wchar_t* relativePath) {
+    const int n = _snwprintf(joinedPath, joinedPathCapacity, L"%ls\\%ls", baseFolder, relativePath);
+    if (n < 0 || (size_t)n >= joinedPathCapacity) {
+        joinedPath[0] = L'\0';
+        return false;
     }
-    return TRUE;
+    return true;
 }

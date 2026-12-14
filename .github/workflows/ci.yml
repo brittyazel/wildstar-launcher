@@ -1,0 +1,27 @@
+# ci.yml - build the launcher on every push and pull request
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: ci
+on: [ push, pull_request ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+
+      - name: Configure (cross build for Windows)
+        run: meson setup buildDir --cross-file cross/mingw64.txt
+
+      - name: Build
+        run: meson compile -C buildDir
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wildstar-launcher
+          path: buildDir/wildstar-launcher.exe

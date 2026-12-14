@@ -7,15 +7,16 @@ A custom WildStar launcher GUI where you can set some launch parameters and has 
 
 ## Building
 
-Build the Windows executable with MinGW-w64:
+Build the Windows executable with [Meson](https://mesonbuild.com) and MinGW-w64 (cross-compiling from Linux):
 
 ```bash
-make
+meson setup buildDir --cross-file cross/mingw64.txt
+meson compile -C buildDir
 ```
 
-This produces `wildstar-launcher.exe`. Override the compiler with `make CC=...` if needed.
+This produces `buildDir/wildstar-launcher.exe`. Edit `cross/mingw64.txt` if your MinGW toolchain uses different binary names.
 
-When a GitHub release is published, the release workflow runs `make` and attaches the executable to the release.
+When a GitHub release is published, the release workflow builds with Meson and attaches the executable to the release.
 
 ## Source layout
 
@@ -37,3 +38,7 @@ The launcher embeds a Basic Latin subset of [Inter](https://github.com/rsms/inte
 ## Icon
 
 The app icon is `assets/images/wildstar-logo.svg`, embedded as `assets/images/wildstar-logo.ico` (16 to 256 px). After editing the SVG, regenerate the icon with `tools/make-icon.sh` (requires `rsvg-convert` and `python3`).
+
+## Contributing
+
+See `CONTRIBUTING.md` for the code and comment conventions.

@@ -1,0 +1,9 @@
+# .gitattributes - keep line endings stable across platforms
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+* text=auto eol=lf
+*.sh text eol=lf
+*.ico binary
+*.png binary
+*.ttf binary
+*.exe binary

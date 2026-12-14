@@ -1,3 +1,11 @@
+// patchindex_check.c - Patch.index timestamp check
+//
+// Parses the WildStar Patch.index manifest and compares the timestamps of the Patch\*.index
+// files with it. Offsets all come from the file, so every one is bounds-checked.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Part of Wildstar Launcher. See the LICENSE file in the repository root.
+
 #include "patchindex_check.h"
 
 #include "install_path.h"
@@ -6,41 +14,64 @@
 #include <stdlib.h>
 #include <string.h>
 
-// FILETIME ticks are 100ns; only drift above two seconds counts, to allow for
-// normal filesystem timestamp granularity.
-#define DRIFT_TOLERANCE_TICKS 20000000ULL
+/// FILETIME ticks are 100ns; only drift above two seconds counts, to allow for normal filesystem
+/// timestamp granularity.
+static constexpr unsigned long long DRIFT_TOLERANCE_TICKS = 20000000ULL;
 
-#define MANIFEST_MIN_SIZE   0x230
-#define MANIFEST_MAX_SIZE   (64 * 1024 * 1024)
-#define OFF_TABLE           0x218  // offset of the block table
-#define OFF_COUNT           0x220  // number of block table entries
-#define OFF_ASSET_INDEX     0x228  // block table slot of the asset index entry
-#define BLOCK_ENTRY_SIZE    16
-#define DIR_ENTRY_SIZE      8
-#define FILE_ENTRY_SIZE     56
+// Layout of Patch.index.
+static constexpr int MANIFEST_MIN_SIZE = 0x230; ///< Smaller than this cannot hold the header.
+static constexpr int MANIFEST_MAX_SIZE = (64 * 1024 * 1024); ///< Larger than this is not read.
+static constexpr int OFF_TABLE = 0x218; ///< Offset of the block table.
+static constexpr int OFF_COUNT = 0x220; ///< Number of block table entries.
+static constexpr int OFF_ASSET_INDEX = 0x228; ///< Block table slot of the asset index entry.
+static constexpr int BLOCK_ENTRY_SIZE = 16; ///< Size of one block table entry.
+static constexpr int DIR_ENTRY_SIZE = 8; ///< Size of one directory entry.
+static constexpr int FILE_ENTRY_SIZE = 56; ///< Size of one file record.
 
-// Little-endian readers that are safe on unaligned data.
-static uint32_t Rd32(const uint8_t *p) { uint32_t v; memcpy(&v, p, sizeof v); return v; }
-static uint64_t Rd64(const uint8_t *p) { uint64_t v; memcpy(&v, p, sizeof v); return v; }
+/// Reads a little-endian 32-bit value; safe on unaligned data.
+///
+/// @param bytes  Where to read.
+/// @return The value.
+static uint32_t Rd32(const uint8_t* bytes) {
+    uint32_t v;
+    memcpy(&v, bytes, sizeof v);
+    return v;
+}
 
-// Located file table inside the loaded manifest.
+/// Reads a little-endian 64-bit value; safe on unaligned data.
+///
+/// @param bytes  Where to read.
+/// @return The value.
+static uint64_t Rd64(const uint8_t* bytes) {
+    uint64_t v;
+    memcpy(&v, bytes, sizeof v);
+    return v;
+}
+
+/// The file table, located inside the loaded manifest.
 typedef struct {
-    const uint8_t *data;
-    size_t size;
-    uint32_t fileCount;
-    uint64_t entries;  // offset of the first file record
-    uint64_t names;    // offset of the filename string table
+    const uint8_t* data; ///< The whole manifest.
+    size_t size; ///< Its size, in bytes.
+    uint32_t fileCount; ///< Number of file records.
+    uint64_t entries; ///< Offset of the first file record.
+    uint64_t names; ///< Offset of the filename string table.
 } FileTable;
 
-// Combine a FILETIME into a single 64-bit tick count.
-static ULONGLONG FileTimeToU64(const FILETIME *ft) {
+/// Combines a FILETIME into a single 64-bit tick count.
+///
+/// @param fileTime  The time.
+/// @return Ticks of 100ns.
+static ULONGLONG FileTimeToU64(const FILETIME* fileTime) {
     ULARGE_INTEGER u;
-    u.LowPart = ft->dwLowDateTime;
-    u.HighPart = ft->dwHighDateTime;
+    u.LowPart = fileTime->dwLowDateTime;
+    u.HighPart = fileTime->dwHighDateTime;
     return u.QuadPart;
 }
 
-// Split a 64-bit tick count into a FILETIME.
+/// Splits a 64-bit tick count into a FILETIME.
+///
+/// @param ticks  Ticks of 100ns.
+/// @return The time.
 static FILETIME U64ToFileTime(ULONGLONG ticks) {
     FILETIME ft;
     ft.dwLowDateTime = (DWORD)(ticks & 0xFFFFFFFFULL);
@@ -48,20 +79,24 @@ static FILETIME U64ToFileTime(ULONGLONG ticks) {
     return ft;
 }
 
-// Read the whole manifest into a malloc'd buffer. Returns NULL on any failure.
-static uint8_t *LoadManifest(const wchar_t *path, size_t *outSize) {
+/// Reads the whole manifest into a malloc'd buffer, refusing sizes outside the expected range.
+///
+/// @param path     The manifest file.
+/// @param outSize  Receives the size in bytes on success.
+/// @return The buffer (free it), or `nullptr` on any failure.
+static uint8_t* LoadManifest(const wchar_t* path, size_t* outSize) {
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                           NULL, OPEN_EXISTING, 0, NULL);
-    if (h == INVALID_HANDLE_VALUE) return NULL;
+                           nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return nullptr;
 
     LARGE_INTEGER sz;
-    uint8_t *buf = NULL;
+    uint8_t* buf = nullptr;
     if (GetFileSizeEx(h, &sz) && sz.QuadPart >= MANIFEST_MIN_SIZE && sz.QuadPart <= MANIFEST_MAX_SIZE) {
-        buf = (uint8_t *)malloc((size_t)sz.QuadPart);
+        buf = (uint8_t*)malloc((size_t)sz.QuadPart);
         DWORD got = 0;
-        if (buf && (!ReadFile(h, buf, (DWORD)sz.QuadPart, &got, NULL) || got != (DWORD)sz.QuadPart)) {
+        if (buf && (!ReadFile(h, buf, (DWORD)sz.QuadPart, &got, nullptr) || got != (DWORD)sz.QuadPart)) {
             free(buf);
-            buf = NULL;
+            buf = nullptr;
         }
         if (buf) *outSize = (size_t)sz.QuadPart;
     }
@@ -69,106 +104,129 @@ static uint8_t *LoadManifest(const wchar_t *path, size_t *outSize) {
     return buf;
 }
 
-// Walk the block table to the Patch\*.index file table. All offsets come from
-// the file and are bounds-checked without arithmetic that could overflow.
-static BOOL LocateFileTable(const uint8_t *d, size_t size, FileTable *ft) {
-    uint64_t table = Rd64(d + OFF_TABLE);
-    uint64_t count = Rd64(d + OFF_COUNT);
-    uint64_t aidx  = Rd64(d + OFF_ASSET_INDEX);
+/// Walks the block table to the Patch\*.index file table. All offsets come from the file and are
+/// bounds-checked without arithmetic that could overflow.
+///
+/// @param manifest     The manifest.
+/// @param size  Its size, in bytes.
+/// @param fileTable    Receives the located table.
+/// @return false if the layout is not understood.
+static bool LocateFileTable(const uint8_t* manifest, const size_t size, FileTable* fileTable) {
+    const uint64_t table = Rd64(manifest + OFF_TABLE);
+    const uint64_t count = Rd64(manifest + OFF_COUNT);
+    const uint64_t assetIndexSlot = Rd64(manifest + OFF_ASSET_INDEX);
 
-    if (count > size / BLOCK_ENTRY_SIZE || table > size - count * BLOCK_ENTRY_SIZE) return FALSE;
-    if (aidx >= count) return FALSE;
+    if (count > size / BLOCK_ENTRY_SIZE || table > size - count * BLOCK_ENTRY_SIZE) return false;
+    if (assetIndexSlot >= count) return false;
 
     // The asset-index entry names the block holding the root directory/file table.
-    uint64_t a = Rd64(d + table + BLOCK_ENTRY_SIZE * aidx);
-    if (a > size || size - a < 16) return FALSE;
+    const uint64_t assetEntry = Rd64(manifest + table + BLOCK_ENTRY_SIZE * assetIndexSlot);
+    if (assetEntry > size || size - assetEntry < 16) return false;
 
-    uint32_t rootBlock = Rd32(d + a + 12);
-    if (rootBlock >= count) return FALSE;
+    const uint32_t rootBlock = Rd32(manifest + assetEntry + 12);
+    if (rootBlock >= count) return false;
 
     // Root block: dir count, file count, dir entries, file records, name table.
-    uint64_t root = Rd64(d + table + BLOCK_ENTRY_SIZE * (uint64_t)rootBlock);
-    if (root > size || size - root < 8) return FALSE;
+    const uint64_t root = Rd64(manifest + table + BLOCK_ENTRY_SIZE * (uint64_t)rootBlock);
+    if (root > size || size - root < 8) return false;
 
-    uint32_t ndirs  = Rd32(d + root);
-    uint32_t nfiles = Rd32(d + root + 4);
-    uint64_t ent    = root + 8 + (uint64_t)DIR_ENTRY_SIZE * ndirs;
-    uint64_t names  = ent + (uint64_t)FILE_ENTRY_SIZE * nfiles;
-    if (names > size) return FALSE;
+    const uint32_t dirCount = Rd32(manifest + root);
+    const uint32_t fileCount = Rd32(manifest + root + 4);
+    const uint64_t entriesOffset = root + 8 + (uint64_t)DIR_ENTRY_SIZE * dirCount;
+    const uint64_t namesOffset = entriesOffset + (uint64_t)FILE_ENTRY_SIZE * fileCount;
+    if (namesOffset > size) return false;
 
-    ft->data = d;
-    ft->size = size;
-    ft->fileCount = nfiles;
-    ft->entries = ent;
-    ft->names = names;
-    return TRUE;
+    fileTable->data = manifest;
+    fileTable->size = size;
+    fileTable->fileCount = fileCount;
+    fileTable->entries = entriesOffset;
+    fileTable->names = namesOffset;
+    return true;
 }
 
-// Reject names that could escape the Patch directory.
-static BOOL IsSafeRelativeName(const wchar_t *name) {
-    if (!name[0] || name[0] == L'\\' || name[0] == L'/') return FALSE;
-    if (wcschr(name, L':') || wcsstr(name, L"..")) return FALSE;
-    return TRUE;
+/// Rejects names that could escape the Patch directory.
+///
+/// @param name  A file name from the manifest.
+/// @return true if it is a plain relative name.
+static bool IsSafeRelativeName(const wchar_t* name) {
+    if (!name[0] || name[0] == L'\\' || name[0] == L'/') return false;
+    if (wcschr(name, L':') || wcsstr(name, L"..")) return false;
+    return true;
 }
 
-// Resolve record i to a full path plus its expected timestamp and size.
-// Returns FALSE for records that cannot be safely resolved.
-static BOOL ResolveRecord(const FileTable *t, uint32_t i, const wchar_t *patchDir,
-                          wchar_t *target, size_t targetLen,
-                          ULONGLONG *wantTime, ULONGLONG *wantSize) {
-    const uint8_t *rec = t->data + t->entries + (uint64_t)FILE_ENTRY_SIZE * i;
-    uint32_t nameOff = Rd32(rec);
+/// Resolves record `recordIndex` to a full path plus its expected timestamp and size.
+///
+/// @param table          The file table.
+/// @param recordIndex          Record index.
+/// @param patchDir   The Patch folder the names are relative to.
+/// @param target     Receives the full path.
+/// @param targetLen  Size of `target`, in characters.
+/// @param wantTime   Receives the manifest's timestamp, in FILETIME ticks.
+/// @param wantSize   Receives the manifest's file size.
+/// @return false for records that cannot be safely resolved.
+static bool ResolveRecord(const FileTable* table, const uint32_t recordIndex, const wchar_t* patchDir,
+                          wchar_t* target, const size_t targetLen,
+                          ULONGLONG* wantTime, ULONGLONG* wantSize) {
+    const uint8_t* rec = table->data + table->entries + (uint64_t)FILE_ENTRY_SIZE * recordIndex;
+    const uint32_t nameOff = Rd32(rec);
     *wantTime = Rd64(rec + 8);
     *wantSize = Rd64(rec + 16);
 
-    uint64_t nameStart = t->names + nameOff;
-    if (nameStart >= t->size) return FALSE;
+    const uint64_t nameStart = table->names + nameOff;
+    if (nameStart >= table->size) return false;
 
-    const char *ansi = (const char *)(t->data + nameStart);
-    size_t maxLen = t->size - (size_t)nameStart;
-    if (strnlen(ansi, maxLen) == maxLen) return FALSE;  // unterminated
+    const char* ansi = (const char*)(table->data + nameStart);
+    const size_t maxLen = table->size - (size_t)nameStart;
+    if (strnlen(ansi, maxLen) == maxLen) return false; // unterminated
 
     wchar_t wName[MAX_PATH];
-    if (!MultiByteToWideChar(CP_ACP, 0, ansi, -1, wName, MAX_PATH)) return FALSE;
-    if (!IsSafeRelativeName(wName)) return FALSE;
+    if (!MultiByteToWideChar(CP_ACP, 0, ansi, -1, wName, MAX_PATH)) return false;
+    if (!IsSafeRelativeName(wName)) return false;
 
     return InstallPath_Join(target, targetLen, patchDir, wName);
 }
 
-// Set a file's last-write time; returns FALSE if it cannot be opened or written.
-static BOOL SetLastWriteTime(const wchar_t *path, ULONGLONG ticks) {
+/// Sets a file's last-write time.
+///
+/// @param path   The file.
+/// @param ticks  The new time, in FILETIME ticks.
+/// @return false if the file cannot be opened or written.
+static bool SetLastWriteTime(const wchar_t* path, const ULONGLONG ticks) {
     HANDLE h = CreateFileW(path, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                           NULL, OPEN_EXISTING, 0, NULL);
-    if (h == INVALID_HANDLE_VALUE) return FALSE;
-    FILETIME ft = U64ToFileTime(ticks);
-    BOOL ok = SetFileTime(h, NULL, NULL, &ft);
+                           nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    const FILETIME ft = U64ToFileTime(ticks);
+    const bool ok = SetFileTime(h, nullptr, nullptr, &ft);
     CloseHandle(h);
     return ok;
 }
 
-// Check (and optionally repair) Patch\*.index timestamps against the manifest (see patchindex_check.h).
-PatchIndexResult PatchIndex_Check(const wchar_t *installDir, BOOL applyFix) {
-    PatchIndexResult r = { PATCH_INDEX_MISSING, 0, 0, 0 };
+/// Loads the manifest, then compares each listed file that exists with the right size, counting and
+/// optionally repairing the ones whose timestamp drifted.
+PatchIndexResult PatchIndex_Check(const wchar_t* installDir, const bool applyFix) {
+    PatchIndexResult result = {.status = PATCH_INDEX_MISSING, .checked = 0, .drifted = 0, .fixed = 0};
 
     wchar_t root[MAX_PATH], patchDir[MAX_PATH], manifestPath[MAX_PATH];
     InstallPath_Normalize(installDir, root, MAX_PATH);
     if (!InstallPath_Join(patchDir, MAX_PATH, root, L"Patch") ||
         !InstallPath_Join(manifestPath, MAX_PATH, patchDir, L"Patch.index")) {
-        return r;
+        return result;
     }
 
+    // 1. read and locate the file table
     size_t size = 0;
-    uint8_t *data = LoadManifest(manifestPath, &size);
-    if (!data) return r;
+    uint8_t* data = LoadManifest(manifestPath, &size);
+    if (!data) return result;
 
     FileTable table;
     if (!LocateFileTable(data, size, &table)) {
         free(data);
-        r.status = PATCH_INDEX_INVALID;
-        return r;
+        result.status = PATCH_INDEX_INVALID;
+        return result;
     }
 
-    r.status = PATCH_INDEX_OK;
+    // 2. check each listed file
+    result.status = PATCH_INDEX_OK;
     for (uint32_t i = 0; i < table.fileCount; i++) {
         wchar_t target[MAX_PATH];
         ULONGLONG wantTime, wantSize;
@@ -179,18 +237,18 @@ PatchIndexResult PatchIndex_Check(const wchar_t *installDir, BOOL applyFix) {
         if (fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
 
         // A size mismatch means a timestamp-only comparison would be misleading.
-        ULONGLONG actualSize = ((ULONGLONG)fad.nFileSizeHigh << 32) | fad.nFileSizeLow;
+        const ULONGLONG actualSize = ((ULONGLONG)fad.nFileSizeHigh << 32) | fad.nFileSizeLow;
         if (actualSize != wantSize) continue;
 
-        r.checked++;
-        ULONGLONG actual = FileTimeToU64(&fad.ftLastWriteTime);
-        ULONGLONG diff = wantTime >= actual ? wantTime - actual : actual - wantTime;
+        result.checked++;
+        const ULONGLONG actual = FileTimeToU64(&fad.ftLastWriteTime);
+        const ULONGLONG diff = wantTime >= actual ? wantTime - actual : actual - wantTime;
         if (diff <= DRIFT_TOLERANCE_TICKS) continue;
 
-        r.drifted++;
-        if (applyFix && SetLastWriteTime(target, wantTime)) r.fixed++;
+        result.drifted++;
+        if (applyFix && SetLastWriteTime(target, wantTime)) result.fixed++;
     }
 
     free(data);
-    return r;
+    return result;
 }

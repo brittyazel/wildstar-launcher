@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  app.manifest - application manifest embedded in the executable
+
+  Names the application, and sets the Windows settings it needs to look and behave correctly.
+
+  SPDX-License-Identifier: AGPL-3.0-or-later
+  Part of Wildstar Launcher. See the LICENSE file in the repository root.
+-->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="WildStarCommunityLauncher" version="1.0.0.0"/>
+  <assemblyIdentity type="win32" name="WildStarCommunityLauncher" version="0.2.0.0"/>
   <description>WildStar community server launcher</description>
 
   <!-- Run with the user's own rights; the launcher never needs elevation. -->

@@ -1,28 +1,40 @@
-name: Build Windows release
-
+# release.yml - build and attach the executable when a release is published
+#
+#   git tag v0.2.0 && git push origin v0.2.0
+#
+# The tag must match the version in meson.build.
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: release
 on:
   release:
-    types: [published]
+    types: [ published ]
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
 
-      - name: Install MinGW-w64
+      - name: Check the tag matches meson.build
+        run: |
+          want="v$(sed -n "s/^ *version *: *'\([^']*\)'.*/\1/p" meson.build | head -1)"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "tag $GITHUB_REF_NAME but meson.build says $want"; exit 1; }
+
+      - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install --yes gcc-mingw-w64-x86-64-win32 binutils-mingw-w64-x86-64 make
+          sudo apt-get install -y meson ninja-build gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
 
-      - name: Build Windows executable
-        run: make
+      - name: Build
+        run: |
+          meson setup buildDir --cross-file cross/mingw64.txt
+          meson compile -C buildDir
 
-      - name: Attach executable to release
+      - name: Publish the release
         uses: softprops/action-gh-release@v3
         with:
-          files: wildstar-launcher.exe
+          files: buildDir/wildstar-launcher.exe
